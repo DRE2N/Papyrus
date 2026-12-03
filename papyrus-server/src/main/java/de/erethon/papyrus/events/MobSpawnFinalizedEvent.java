@@ -5,11 +5,12 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
-public class MobSpawnFinalizedEvent extends Event {
+public class MobSpawnFinalizedEvent extends Event implements Cancellable {
 
     private static final HandlerList handlers = new HandlerList();
 
@@ -18,6 +19,7 @@ public class MobSpawnFinalizedEvent extends Event {
     private final ChunkAccess chunkAccess;
     private BlockPos pos;
     private Mob mob;
+    private boolean cancelled;
 
     public MobSpawnFinalizedEvent(MobCategory category, ServerLevel level, ChunkAccess chunk, BlockPos pos, Mob mob) {
         this.mobCategory = category;
@@ -37,6 +39,16 @@ public class MobSpawnFinalizedEvent extends Event {
         return handlers;
     }
 
+
+    @Override
+    public boolean isCancelled() {
+        return this.cancelled;
+    }
+
+    @Override
+    public void setCancelled(boolean cancelled) {
+        this.cancelled = cancelled;
+    }
 
     public MobCategory getMobCategory() {
         return mobCategory;

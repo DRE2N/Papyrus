@@ -20,3 +20,100 @@
          this.server.getHandle().playerIo.save(this.getHandle());
      }
  
+@@ -1858,6 +_,52 @@
+         }
+     }
+ 
++    // Most UUID buckets contain no overrides, or exactly one. Only colliding overrides
++    // need the plugin ownership map. Tracker reads never populate or mutate this index.
++    private int[] trackingOverrideCounts;
++    private UUID[] trackingOverrideKeys;
++
++    private static int visibilitySlot(UUID id) {
++        return (int) id.getLeastSignificantBits() & 4095;
++    }
++
++    public boolean canTrackEntity(org.bukkit.entity.Entity entity) {
++        if (this.equals(entity)) return true;
++        return entity instanceof CraftEntity craft ? canTrackEntity(craft.getHandle()) : canSee(entity);
++    }
++
++    public boolean canTrackEntity(net.minecraft.world.entity.Entity entity) {
++        if (trackingOverrideCounts == null) return entity.visibleByDefault;
++        UUID id = entity.getUUID();
++        int slot = visibilitySlot(id);
++        int count = trackingOverrideCounts[slot];
++        if (count == 0) return entity.visibleByDefault;
++        UUID key = trackingOverrideKeys[slot];
++        boolean inverted = key != null && key.equals(id)
++            || (count > 1 || key == null) && invertedVisibilityEntities.containsKey(id);
++        return entity.visibleByDefault ^ inverted;
++    }
++
++    private void indexVisibilityOverride(UUID id) {
++        if (trackingOverrideCounts == null) {
++            trackingOverrideCounts = new int[4096];
++            trackingOverrideKeys = new UUID[4096];
++        }
++        int slot = visibilitySlot(id);
++        trackingOverrideCounts[slot]++;
++        if (trackingOverrideKeys[slot] == null) trackingOverrideKeys[slot] = id;
++    }
++
++    private Set<WeakReference<Plugin>> removeVisibilityOverride(UUID id) {
++        var removed = invertedVisibilityEntities.remove(id);
++        if (removed != null) {
++            int slot = visibilitySlot(id);
++            trackingOverrideCounts[slot]--;
++            if (id.equals(trackingOverrideKeys[slot])) trackingOverrideKeys[slot] = null;
++        }
++        return removed;
++    }
++
+     private boolean addInvertedVisibility(@Nullable Plugin plugin, org.bukkit.entity.Entity entity) {
+         Set<WeakReference<Plugin>> invertedPlugins = this.invertedVisibilityEntities.get(entity.getUniqueId());
+         if (invertedPlugins != null) {
+@@ -1868,6 +_,7 @@
+         }
+         invertedPlugins = new HashSet<>();
+         invertedPlugins.add(CraftPlayer.getPluginWeakReference(plugin));
++        indexVisibilityOverride(entity.getUniqueId());
+         this.invertedVisibilityEntities.put(entity.getUniqueId(), invertedPlugins);
+ 
+         return true;
+@@ -1904,7 +_,7 @@
+             return;
+         }
+ 
+-        if (this.invertedVisibilityEntities.remove(entity.getUniqueId()) == null) {
++        if (this.removeVisibilityOverride(entity.getUniqueId()) == null) {
+             this.untrackAndHideEntity(entity);
+         }
+     }
+@@ -1949,7 +_,7 @@
+         if (!invertedPlugins.isEmpty()) {
+             return false; // Some other plugins still want the entity inverted
+         }
+-        this.invertedVisibilityEntities.remove(entity.getUniqueId());
++        this.removeVisibilityOverride(entity.getUniqueId());
+ 
+         return true;
+     }
+@@ -2020,7 +_,7 @@
+             return;
+         }
+ 
+-        if (this.invertedVisibilityEntities.remove(entity.getUniqueId()) == null) {
++        if (this.removeVisibilityOverride(entity.getUniqueId()) == null) {
+             this.trackAndShowEntity(entity);
+         }
+     }
+@@ -2054,7 +_,7 @@
+     // Paper end
+ 
+     public void onEntityRemove(Entity entity) {
+-        this.invertedVisibilityEntities.remove(entity.getUUID());
++        this.removeVisibilityOverride(entity.getUUID());
+     }
+ 
+     @Override

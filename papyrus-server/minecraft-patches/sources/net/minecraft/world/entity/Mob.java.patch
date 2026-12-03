@@ -1,6 +1,16 @@
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
-@@ -220,13 +_,7 @@
+@@ -217,16 +_,17 @@
+     }
+ 
+     // Paper start
++    public de.erethon.papyrus.world.MobMovementWorkers.Mailbox movementMailbox;
++
++    public final void prepareParallelMovement(ServerLevel level) {
++        if (movementMailbox == null) movementMailbox = new de.erethon.papyrus.world.MobMovementWorkers.Mailbox();
++        level.movementWorkers.prepare(level, this, movementMailbox);
++    }
++
      @Override
      public void inactiveTick() {
          super.inactiveTick();

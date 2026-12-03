@@ -97,6 +97,17 @@
      }
  
      @Override
+@@ -447,9 +_,7 @@
+             });
+         }
+ 
+-        if (this.level() instanceof ServerLevel serverLevel) {
+-            EnchantmentHelper.tickEffects(serverLevel, this);
+-        }
++        // Papyrus - Erethon equipment has no vanilla enchantment tick effects.
+ 
+         super.baseTick();
+         ProfilerFiller profiler = Profiler.get();
 @@ -530,11 +_,25 @@
          }
  
@@ -275,6 +286,24 @@
  
      public void dealDefaultKnockback(final DamageSource source, final float damage, final boolean blocked) {
          double xd = 0.0;
+@@ -3298,8 +_,15 @@
+     }
+ 
+     private Vec3 handleRelativeFrictionAndCalculateMovement(final Vec3 input, final float friction) {
+-        this.moveRelative(this.getFrictionInfluencedSpeed(friction), input);
+-        this.setDeltaMovement(this.handleOnClimbable(this.getDeltaMovement()));
++        // Papyrus - getInputVector returns zero below this threshold.
++        if (input.lengthSqr() >= 1.0E-7) {
++            this.moveRelative(this.getFrictionInfluencedSpeed(friction), input);
++        }
++        Vec3 beforeClimb = this.getDeltaMovement();
++        Vec3 afterClimb = this.handleOnClimbable(beforeClimb);
++        if (afterClimb != beforeClimb) {
++            this.setDeltaMovement(afterClimb);
++        }
+         this.move(MoverType.SELF, this.getDeltaMovement());
+         Vec3 movement = this.getDeltaMovement();
+         if ((this.horizontalCollision || this.jumping) && (this.onClimbable() || this.wasInPowderSnow && PowderSnowBlock.canEntityWalkOnPowderSnow(this))) {
 @@ -3615,7 +_,13 @@
                          AttributeInstance instance = this.attributes.getInstance(attribute);
                          if (instance != null) {

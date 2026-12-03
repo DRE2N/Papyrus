@@ -10,7 +10,7 @@
  import it.unimi.dsi.fastutil.objects.Object2IntMap;
  import it.unimi.dsi.fastutil.objects.Object2IntMaps;
  import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-@@ -86,7 +_,11 @@
+@@ -86,7 +_,11 @@ public final class NaturalSpawner {
  
          for (Entity entity : entities) {
              if (!(entity instanceof Mob mob && (mob.isPersistenceRequired() || mob.requiresCustomPersistence()))) {
@@ -23,7 +23,70 @@
                  if (category != MobCategory.MISC) {
                      // Paper start - Only count natural spawns
                      if (!entity.level().paperConfig().entities.spawning.countAllMobsForSpawning &&
-@@ -246,17 +_,20 @@
+@@ -123,6 +_,20 @@ public final class NaturalSpawner {
+ 
+     public static List<MobCategory> getFilteredSpawningCategories(
+         final NaturalSpawner.SpawnState state, final boolean spawnFriendlies, final boolean spawnEnemies, final boolean spawnPersistent, final ServerLevel level // CraftBukkit - add level/spawnFriendlies
++    ) {
++        List<MobCategory> categories = getScheduledSpawningCategories(spawnFriendlies, spawnEnemies, spawnPersistent, level);
++        applyGlobalSpawnCaps(level, state, categories);
++        return categories;
++    }
++
++    private static int getCategoryLimit(final ServerLevel level, final MobCategory category) {
++        var bukkitCategory = org.bukkit.craftbukkit.util.CraftSpawnCategory.toBukkit(category);
++        return org.bukkit.craftbukkit.util.CraftSpawnCategory.isValidForLimits(bukkitCategory)
++            ? level.getWorld().getSpawnLimit(bukkitCategory) : category.getMaxInstancesPerChunk();
++    }
++
++    public static List<MobCategory> getScheduledSpawningCategories(
++        final boolean spawnFriendlies, final boolean spawnEnemies, final boolean spawnPersistent, final ServerLevel level
+     ) {
+         net.minecraft.world.level.storage.LevelData worlddata = level.getLevelData(); // CraftBukkit - Other mob type spawn tick rate
+         List<MobCategory> spawningCategories = new ArrayList<>(SPAWNING_CATEGORIES.length);
+@@ -141,7 +_,7 @@ public final class NaturalSpawner {
+                 continue;
+             }
+ 
+-            if ((spawnFriendlies || !mobCategory.isFriendly()) && (spawnEnemies || mobCategory.isFriendly()) && (spawnPersistent || !mobCategory.isPersistent()) && (level.paperConfig().entities.spawning.perPlayerMobSpawns || state.canSpawnForCategoryGlobal(mobCategory, limit))) { // Paper - Optional per player mob spawns; remove global check, check later during the local one
++            if ((spawnFriendlies || !mobCategory.isFriendly()) && (spawnEnemies || mobCategory.isFriendly()) && (spawnPersistent || !mobCategory.isPersistent())) { // Paper - Optional per player mob spawns; remove global check, check later during the local one
+                 // CraftBukkit end
+                 spawningCategories.add(mobCategory);
+             }
+@@ -194,6 +_,12 @@ public final class NaturalSpawner {
+         profiler.pop();
+     }
+ 
++    public static void applyGlobalSpawnCaps(final ServerLevel level, final SpawnState state, final List<MobCategory> categories) {
++        if (!level.paperConfig().entities.spawning.perPlayerMobSpawns) {
++            categories.removeIf(category -> !state.canSpawnForCategoryGlobal(category, getCategoryLimit(level, category)));
++        }
++    }
++
+     // Paper start - Add mobcaps commands
+     public static int globalLimitForCategory(final ServerLevel level, final MobCategory category, final int spawnableChunkCount) {
+         final int categoryLimit = level.getWorld().getSpawnLimitUnsafe(org.bukkit.craftbukkit.util.CraftSpawnCategory.toBukkit(category));
+@@ -224,9 +_,17 @@ public final class NaturalSpawner {
+         final Consumer<Entity> trackEntity
+     ) {
+         // Paper end - Optional per player mob spawns
+-        BlockPos start = getRandomPosWithin(level, chunk);
++        boolean surface = level.usesSurfaceSpawning() && (mobCategory == MobCategory.MONSTER || mobCategory == MobCategory.CREATURE);
++        if (surface && mobCategory == MobCategory.MONSTER) {
++            long interval = Math.max(1L, level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.MONSTER));
++            long phase = (long)chunk.getPos().x() * 31L + chunk.getPos().z();
++            if (((level.getGameTime() / interval + phase) & 3L) != 0L) {
++                return;
++            }
++        }
++        BlockPos start = getRandomPosWithin(level, chunk, surface);
+         if (start.getY() >= level.getMinY() + 1) {
+-            spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity); // Paper - Optional per player mob spawns
++            spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, surface);
+         }
+     }
+ 
+@@ -246,17 +_,27 @@ public final class NaturalSpawner {
          // Paper start - Optional per player mob spawns
          spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, Integer.MAX_VALUE, null);
      }
@@ -39,6 +102,13 @@
 +    public static void spawnCategoryForPosition(MobCategory mobCategory, ServerLevel level, ChunkAccess chunk, BlockPos start, NaturalSpawner.SpawnPredicate extraTest, NaturalSpawner.AfterSpawnCallback spawnCallback, int maxSpawns, @Nullable Consumer<Entity> trackEntity
      ) {
 -        // Paper end - Optional per player mob spawns
++        spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, false);
++    }
++
++    private static void spawnCategoryForPosition(
++        MobCategory mobCategory, ServerLevel level, ChunkAccess chunk, BlockPos start, NaturalSpawner.SpawnPredicate extraTest,
++        NaturalSpawner.AfterSpawnCallback spawnCallback, int maxSpawns, @Nullable Consumer<Entity> trackEntity, boolean surface
++    ) {
 +        PreCategorySpawnEvent event = new PreCategorySpawnEvent(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity);
 +        event.callEvent();
 +        if (event.isShouldAbortVanillaLogic()) {
@@ -54,17 +124,75 @@
          StructureManager structureManager = level.structureManager();
          ChunkGenerator generator = level.getChunkSource().getGenerator();
          int yStart = start.getY();
-@@ -319,6 +_,9 @@
+@@ -277,12 +_,31 @@ public final class NaturalSpawner {
+                 for (int ll = 0; ll < max; ll++) {
+                     x += level.random.nextInt(6) - level.random.nextInt(6);
+                     z += level.random.nextInt(6) - level.random.nextInt(6);
+-                    pos.set(x, yStart, z);
++                    int y = yStart;
++                    ChunkAccess spawnChunk = chunk;
++                    if (surface) {
++                        LevelChunk candidateChunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
++                        if (candidateChunk == null) {
++                            continue;
++                        }
++                        y = getSurfaceSpawnY(candidateChunk, x, z);
++                        spawnChunk = candidateChunk;
++                        if (Math.abs(y - yStart) > 8 || y < level.getMinY() + 1 || level.isOutsideBuildHeight(y)) {
++                            continue;
++                        }
++                    }
++                    pos.set(x, y, z);
+                     double xx = x + 0.5;
+                     double zz = z + 0.5;
+-                    Player nearestPlayer = level.getNearestPlayer(xx, yStart, zz, -1.0, false);
++                    Player nearestPlayer = level.getNearestPlayer(xx, y, zz, -1.0, false);
++                    if (surface && (nearestPlayer == null || !isSurfaceSpawnPlayer(level, nearestPlayer, y))) {
++                        final ServerLevel spawnLevel = level;
++                        final int spawnY = y;
++                        nearestPlayer = level.getNearestPlayer(xx, y, zz, 128.0,
++                            entity -> entity instanceof Player player && isSurfaceSpawnPlayer(spawnLevel, player, spawnY));
++                    }
+                     if (nearestPlayer != null) {
+-                        double nearestPlayerDistanceSqr = nearestPlayer.distanceToSqr(xx, yStart, zz);
++                        double nearestPlayerDistanceSqr = nearestPlayer.distanceToSqr(xx, y, zz);
+                         if (level.isLoadedAndInBounds(pos) && isRightDistanceToPlayerAndSpawnPoint(level, chunk, pos, nearestPlayerDistanceSqr)) { // Paper - don't load chunks for mob spawn
+                             if (currentSpawnData == null) {
+                                 Optional<MobSpawnSettings.SpawnerData> nextSpawnData = getRandomSpawnMobAt(
+@@ -308,24 +_,29 @@ public final class NaturalSpawner {
+                             }
+                             if (doSpawning == PreSpawnStatus.SUCCESS
+                             // Paper end - PreCreatureSpawnEvent
+-                                && extraTest.test(currentSpawnData.type(), level, pos, chunk)) {
++                                && extraTest.test(currentSpawnData.type(), level, pos, spawnChunk)) {
+                                 Mob mob = getMobForSpawn(level, currentSpawnData.type());
+                                 if (mob == null) {
+                                     return;
+                                 }
+ 
+-                                mob.snapTo(xx, yStart, zz, level.random.nextFloat() * 360.0F, 0.0F);
++                                mob.snapTo(xx, y, zz, level.random.nextFloat() * 360.0F, 0.0F);
+                                 if (isValidPositionForMob(level, mob, nearestPlayerDistanceSqr)) {
                                      groupData = mob.finalizeSpawn(
                                          level, level.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.NATURAL, groupData
                                      );
-+                                    MobSpawnFinalizedEvent spawnEvent = new MobSpawnFinalizedEvent(mobCategory, level, chunk, pos, mob);
-+                                    spawnEvent.callEvent();
++                                    MobSpawnFinalizedEvent spawnEvent = new MobSpawnFinalizedEvent(mobCategory, level, spawnChunk, pos, mob);
++                                    if (!spawnEvent.callEvent()) {
++                                        continue;
++                                    }
 +                                    mob = spawnEvent.getMob();
                                      // CraftBukkit start
                                      // SPIGOT-7045: Give ocelot babies back their special spawn reason. Note: This is the only modification required as ocelots count as monsters which means they only spawn during normal chunk ticking and do not spawn during chunk generation as starter mobs.
                                      level.addFreshEntityWithPassengers(mob, (mob instanceof net.minecraft.world.entity.animal.feline.Ocelot && !((org.bukkit.entity.Ageable) mob.getBukkitEntity()).isAdult()) ? org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.OCELOT_BABY : org.bukkit.event.entity.CreatureSpawnEvent.SpawnReason.NATURAL);
-@@ -458,9 +_,15 @@
+                                     if (!mob.isRemoved()) {
+                                         clusterSize++;
+                                         groupSize++;
+-                                        spawnCallback.run(mob, chunk);
++                                        spawnCallback.run(mob, spawnChunk);
+                                         // Paper start - Optional per player mob spawns
+                                         if (trackEntity != null) {
+                                             trackEntity.accept(mob);
+@@ -458,9 +_,15 @@ public final class NaturalSpawner {
      private static WeightedList<MobSpawnSettings.SpawnerData> mobsAt(
          final ServerLevel level, final StructureManager structureManager, final ChunkGenerator generator, final MobCategory mobCategory, final BlockPos pos
      ) {
@@ -83,7 +211,35 @@
      }
  
      public static boolean isInNetherFortressBounds(
-@@ -664,7 +_,11 @@
+@@ -474,10 +_,26 @@ public final class NaturalSpawner {
+         }
+     }
+ 
+-    private static BlockPos getRandomPosWithin(final Level level, final LevelChunk chunk) {
++    private static boolean isSurfaceSpawnPlayer(final ServerLevel level, final Player player, final int spawnY) {
++        if (!player.isAlive() || player.isSpectator() || !player.affectsSpawning || Math.abs(player.getY() - spawnY) > 32.0) {
++            return false;
++        }
++        BlockPos pos = player.blockPosition();
++        LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
++        return chunk != null && player.getY() >= getSurfaceSpawnY(chunk, pos.getX(), pos.getZ()) - 8;
++    }
++
++    private static int getSurfaceSpawnY(final LevelChunk chunk, final int x, final int z) {
++        return chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + 1;
++    }
++
++    private static BlockPos getRandomPosWithin(final Level level, final LevelChunk chunk, final boolean surface) {
+         ChunkPos pos = chunk.getPos();
+         int x = pos.getMinBlockX() + level.random.nextInt(16);
+         int z = pos.getMinBlockZ() + level.random.nextInt(16);
++        if (surface) {
++            return new BlockPos(x, getSurfaceSpawnY(chunk, x, z), z);
++        }
+         int topEmptyY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
+         int y = Mth.randomBetweenInclusive(level.random, level.getMinY(), topEmptyY);
+         return new BlockPos(x, y, z);
+@@ -664,7 +_,11 @@ public final class NaturalSpawner {
              }
  
              this.spawnPotential.addCharge(pos, charge);

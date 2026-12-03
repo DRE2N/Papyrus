@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/net/minecraft/world/level/pathfinder/AsyncPath.java
-@@ -1,0 +_,97 @@
+@@ -1,0 +_,102 @@
 +package net.minecraft.world.level.pathfinder;
 +
 +import java.util.List;
@@ -22,13 +22,15 @@
 +    private final PathNavigationRegion region;
 +    private final Vec3 startPosition;
 +    private final CompletableFuture<@Nullable Path> future;
++    private final Runnable cancelSearch;
 +
 +    AsyncPath(
 +        final Set<BlockPos> targets,
 +        final int reachRange,
 +        final PathNavigationRegion region,
 +        final Vec3 startPosition,
-+        final CompletableFuture<@Nullable Path> future
++        final CompletableFuture<@Nullable Path> future,
++        final Runnable cancelSearch
 +    ) {
 +        super(List.of(), targets.iterator().next(), false);
 +        this.targets = Set.copyOf(targets);
@@ -36,6 +38,7 @@
 +        this.region = region;
 +        this.startPosition = startPosition;
 +        this.future = future;
++        this.cancelSearch = cancelSearch;
 +    }
 +
 +    public int reachRange() {
@@ -76,7 +79,9 @@
 +    }
 +
 +    public void cancel() {
-+        this.future.cancel(true);
++        if (this.future.cancel(false)) {
++            this.cancelSearch.run();
++        }
 +    }
 +
 +    @Override

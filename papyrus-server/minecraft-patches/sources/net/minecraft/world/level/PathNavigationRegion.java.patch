@@ -1,10 +1,10 @@
 --- a/net/minecraft/world/level/PathNavigationRegion.java
 +++ b/net/minecraft/world/level/PathNavigationRegion.java
-@@ -1,115 +_,201 @@
+@@ -1,115 +_,202 @@
  package net.minecraft.world.level;
  
 -import com.google.common.base.Suppliers;
-+import java.util.Arrays;
++import java.util.BitSet;
  import java.util.List;
 -import java.util.function.Supplier;
  import net.minecraft.core.BlockPos;
@@ -40,7 +40,10 @@
 +    private final int centerZ;
 +    private final int minSectionY;
 +    private final NavigationSection[][][] sections;
-+    private final boolean[][] loadedChunks;
++    private final ChunkAccess[][] capturedChunks;
++    private final BitSet readColumns = new BitSet();
++    private final BitSet readSections = new BitSet();
++    private final int sectionCountY;
      protected boolean allEmpty;
 -    protected final Level level;
 -    private final Supplier<Holder<Biome>> plains;
@@ -83,9 +86,9 @@
 +        int maxSectionZ = SectionPos.blockToSectionCoord(Math.max(start.getZ(), end.getZ()));
 +        this.minSectionY = Math.max(level.getMinSectionY(), SectionPos.blockToSectionCoord(Math.min(start.getY(), end.getY()) - 1));
 +        int maxSectionY = Math.min(level.getMaxSectionY(), SectionPos.blockToSectionCoord(Math.max(start.getY(), end.getY()) + 1));
-+        int sectionCountY = Math.max(0, maxSectionY - this.minSectionY + 1);
-+        this.sections = new NavigationSection[maxSectionX - this.centerX + 1][maxSectionZ - this.centerZ + 1][sectionCountY];
-+        this.loadedChunks = new boolean[this.sections.length][this.sections[0].length];
++        this.sectionCountY = Math.max(0, maxSectionY - this.minSectionY + 1);
++        this.sections = new NavigationSection[maxSectionX - this.centerX + 1][maxSectionZ - this.centerZ + 1][this.sectionCountY];
++        this.capturedChunks = new ChunkAccess[this.sections.length][this.sections[0].length];
          this.allEmpty = true;
 -
 -        for (int xc = this.centerX; xc <= xc2; xc++) {
@@ -158,10 +161,9 @@
 +
 +                int relativeX = sectionX - this.centerX;
 +                int relativeZ = sectionZ - this.centerZ;
-+                this.loadedChunks[relativeX][relativeZ] = true;
++                this.capturedChunks[relativeX][relativeZ] = chunk;
 +                for (int sectionY = this.minSectionY; sectionY <= maxSectionY; sectionY++) {
-+                    NavigationSection physicalSection = this.serverLevel == null ? null : this.serverLevel.getPathNavigationSection(chunk, sectionY);
-+                    NavigationSection section = physicalSection == null
++                    NavigationSection section = this.serverLevel == null
 +                        ? NavigationSection.copyOf(
 +                            SectionPos.asLong(sectionX, sectionY, sectionZ),
 +                            0L,
@@ -169,14 +171,8 @@
 +                            virtualTerrainProvider
 +                        )
 +                        : virtualTerrainProvider == null
-+                            ? physicalSection
-+                            : NavigationSection.copyOf(
-+                                SectionPos.asLong(sectionX, sectionY, sectionZ),
-+                                physicalSection.revision(),
-+                                chunk.getSection(chunk.getSectionIndexFromSectionY(sectionY)),
-+                                virtualTerrainProvider,
-+                                physicalSection
-+                            );
++                            ? this.serverLevel.getPathNavigationSection(chunk, sectionY)
++                            : this.serverLevel.getVirtualPathNavigationSection(chunk, sectionY, virtualTerrainProvider);
 +                    this.sections[relativeX][relativeZ][sectionY - this.minSectionY] = section;
 +                    if (!section.hasOnlyAir()) {
 +                        this.allEmpty = false;
@@ -206,6 +202,9 @@
 +            || relativeY >= this.sections[relativeX][relativeZ].length) {
 +            return null;
 +        }
++        int column = relativeX * this.sections[0].length + relativeZ;
++        this.readColumns.set(column);
++        this.readSections.set(column * this.sectionCountY + relativeY);
 +        return this.sections[relativeX][relativeZ][relativeY];
 +    }
 +
@@ -232,18 +231,21 @@
 +            return false;
 +        }
 +
-+        for (NavigationSection[][] sectionColumns : this.sections) {
-+            for (NavigationSection[] sectionColumn : sectionColumns) {
-+                for (NavigationSection section : sectionColumn) {
-+                    if (section != null && !this.serverLevel.isPathNavigationSectionCurrent(section.validationSection())) {
-+                        return false;
-+                    }
-+                    if (section != null
-+                        && this.virtualTerrainProvider != null
-+                        && this.virtualTerrainProvider.getSectionRevision(section.key()) != section.virtualRevision()) {
-+                        return false;
-+                    }
-+                }
++        int columnDepth = this.sections[0].length;
++        for (int column = this.readColumns.nextSetBit(0); column >= 0; column = this.readColumns.nextSetBit(column + 1)) {
++            int x = column / columnDepth;
++            int z = column % columnDepth;
++            if (this.capturedChunks[x][z] != this.serverLevel.getChunkSource().getChunkNow(this.centerX + x, this.centerZ + z)) {
++                return false;
++            }
++        }
++        for (int index = this.readSections.nextSetBit(0); index >= 0; index = this.readSections.nextSetBit(index + 1)) {
++            int column = index / this.sectionCountY;
++            NavigationSection section = this.sections[column / columnDepth][column % columnDepth][index % this.sectionCountY];
++            if (section != null && (!this.serverLevel.isPathNavigationSectionCurrent(section.validationSection())
++                || this.virtualTerrainProvider != null
++                && this.virtualTerrainProvider.getSectionRevision(section.key()) != section.virtualRevision())) {
++                return false;
 +            }
 +        }
 +        return true;
@@ -276,13 +278,12 @@
 +    public @Nullable BlockGetter getChunkForCollisions(final int chunkX, final int chunkZ) {
 +        int relativeX = chunkX - this.centerX;
 +        int relativeZ = chunkZ - this.centerZ;
-+        return relativeX >= 0
-+                && relativeX < this.loadedChunks.length
-+                && relativeZ >= 0
-+                && relativeZ < this.loadedChunks[relativeX].length
-+                && this.loadedChunks[relativeX][relativeZ]
-+            ? this
-+            : null;
++        if (relativeX < 0 || relativeX >= this.capturedChunks.length
++            || relativeZ < 0 || relativeZ >= this.capturedChunks[relativeX].length) {
++            return null;
++        }
++        this.readColumns.set(relativeX * this.capturedChunks[0].length + relativeZ);
++        return this.capturedChunks[relativeX][relativeZ] != null ? this : null;
      }
  
      @Override
@@ -296,7 +297,7 @@
      }
  
      @Override
-@@ -129,27 +_,137 @@
+@@ -129,27 +_,151 @@
              return Blocks.AIR.defaultBlockState();
          }
  
@@ -334,7 +335,7 @@
 +        private final long key;
 +        private final long revision;
 +        private final PalettedContainer<BlockState> states;
-+        private final byte[] pathTypes;
++        private volatile byte @Nullable [] pathTypes;
 +        private final boolean hasOnlyAir;
 +        private final long virtualRevision; // Papyrus - Entity-scoped virtual terrain
 +        private final @Nullable NavigationSection physicalSection; // Papyrus - Entity-scoped virtual terrain
@@ -343,7 +344,6 @@
 +            final long key,
 +            final long revision,
 +            final PalettedContainer<BlockState> states,
-+            final byte[] pathTypes,
 +            final boolean hasOnlyAir,
 +            final long virtualRevision, // Papyrus - Entity-scoped virtual terrain
 +            final @Nullable NavigationSection physicalSection // Papyrus - Entity-scoped virtual terrain
@@ -351,7 +351,6 @@
 +            this.key = key;
 +            this.revision = revision;
 +            this.states = states;
-+            this.pathTypes = pathTypes;
 +            this.hasOnlyAir = hasOnlyAir;
 +            this.virtualRevision = virtualRevision; // Papyrus - Entity-scoped virtual terrain
 +            this.physicalSection = physicalSection; // Papyrus - Entity-scoped virtual terrain
@@ -378,7 +377,7 @@
 +            final de.erethon.papyrus.world.@Nullable VirtualTerrainProvider virtualTerrainProvider,
 +            final @Nullable NavigationSection physicalSection
 +        ) {
-+            PalettedContainer<BlockState> states = source.getStates().copy();
++            PalettedContainer<BlockState> states = physicalSection == null ? source.getStates().copy() : null;
 +            long virtualRevision = virtualTerrainProvider == null ? 0L : virtualTerrainProvider.getSectionRevision(key);
 +            if (virtualTerrainProvider != null && virtualTerrainProvider.isValid()) {
 +                int sectionX = SectionPos.x(key);
@@ -391,24 +390,22 @@
 +                            position.set(SectionPos.sectionToBlockCoord(sectionX, x), SectionPos.sectionToBlockCoord(sectionY, y),
 +                                SectionPos.sectionToBlockCoord(sectionZ, z));
 +                            BlockState virtualState = virtualTerrainProvider.getBlockState(position);
-+                            if (virtualState != null) {
++                            if (virtualState != null && (physicalSection == null || virtualState != physicalSection.states.get(x, y, z))) {
++                                if (states == null) {
++                                    states = physicalSection.states.copy();
++                                }
 +                                states.set(x, y, z, virtualState);
 +                            }
 +                        }
 +                    }
 +                }
 +            }
-+            byte[] pathTypes = new byte[SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE * SectionPos.SECTION_SIZE];
-+            boolean hasOnlyAir = true;
-+            for (int index = 0; index < pathTypes.length; index++) {
-+                BlockState state = states.get(index);
-+                pathTypes[index] = (byte)WalkNodeEvaluator.getPathTypeFromState(state).ordinal();
-+                hasOnlyAir &= state.isAir();
++            if (states == null) {
++                return new NavigationSection(key, revision, physicalSection.states, physicalSection.hasOnlyAir,
++                    virtualRevision, physicalSection);
 +            }
-+            if (hasOnlyAir) {
-+                Arrays.fill(pathTypes, (byte)PathType.OPEN.ordinal());
-+            }
-+            return new NavigationSection(key, revision, states, pathTypes, hasOnlyAir, virtualRevision, physicalSection);
++            boolean hasOnlyAir = virtualTerrainProvider == null ? source.hasOnlyAir() : !states.maybeHas(state -> !state.isAir());
++            return new NavigationSection(key, revision, states, hasOnlyAir, virtualRevision, physicalSection);
 +        }
 +        // Papyrus end - Entity-scoped virtual terrain
 +
@@ -439,8 +436,26 @@
 +        }
 +
 +        public PathType getPathType(final int x, final int y, final int z) {
++            if (this.hasOnlyAir) {
++                return PathType.OPEN;
++            }
++            if (this.physicalSection != null && this.states == this.physicalSection.states) {
++                return this.physicalSection.getPathType(x, y, z);
++            }
 +            int index = SectionPos.sectionRelative(y) << 8 | SectionPos.sectionRelative(z) << 4 | SectionPos.sectionRelative(x);
-+            return PATH_TYPES[Byte.toUnsignedInt(this.pathTypes[index])];
++            byte[] types = this.pathTypes;
++            return PATH_TYPES[Byte.toUnsignedInt((types == null ? this.buildPathTypes() : types)[index])];
++        }
++
++        private synchronized byte[] buildPathTypes() {
++            if (this.pathTypes == null) {
++                byte[] types = new byte[4096];
++                for (int index = 0; index < types.length; index++) {
++                    types[index] = (byte)WalkNodeEvaluator.getPathTypeFromState(this.states.get(index)).ordinal();
++                }
++                this.pathTypes = types;
++            }
++            return this.pathTypes;
 +        }
      }
  }

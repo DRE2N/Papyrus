@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
-@@ -20,10 +_,13 @@
+@@ -20,10 +_,13 @@ import net.minecraft.world.level.ClipContext;
  import net.minecraft.world.level.Level;
  import net.minecraft.world.level.PathNavigationRegion;
  import net.minecraft.world.level.block.state.BlockState;
@@ -14,27 +14,55 @@
  import net.minecraft.world.level.pathfinder.PathType;
  import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
  import net.minecraft.world.phys.HitResult;
-@@ -102,7 +_,7 @@
+@@ -37,6 +_,7 @@ public abstract class PathNavigation {
+     protected final Mob mob;
+     protected final Level level;
+     protected @Nullable Path path;
++    private @Nullable AsyncPath pendingPath;
+     protected double speedModifier;
+     protected int tick;
+     protected int lastStuckCheck;
+@@ -102,10 +_,16 @@ public abstract class PathNavigation {
          if (this.level.getGameTime() - this.timeLastRecompute <= 20L || !this.canUpdatePath()) {
              this.hasDelayedRecomputation = true;
          } else if (this.targetPos != null) {
--            this.path = null;
 +            this.cancelPendingPath();
-             this.path = this.createPath(this.targetPos, this.reachRange);
+             this.path = null;
+-            this.path = this.createPath(this.targetPos, this.reachRange);
++            Path replacement = this.createPath(this.targetPos, this.reachRange);
++            this.hasDelayedRecomputation = replacement == null;
++            if (replacement instanceof AsyncPath asyncPath) {
++                this.moveTo(asyncPath, this.speedModifier);
++            } else {
++                this.path = replacement;
++            }
              this.timeLastRecompute = this.level.getGameTime();
-             this.hasDelayedRecomputation = false;
-@@ -167,6 +_,10 @@
+-            this.hasDelayedRecomputation = false;
+         }
+     }
+ 
+@@ -167,7 +_,11 @@ public abstract class PathNavigation {
              return null;
          }
  
-+        if (this.path instanceof AsyncPath asyncPath && asyncPath.matches(targets, reachRange)) {
-+            return asyncPath; // Papyrus - Coalesce repeated requests while the same path is pending
+-        if (this.path != null && !this.path.isDone() && targets.contains(this.targetPos)) {
++        if (this.pendingPath != null && this.pendingPath.matches(targets, reachRange)) {
++            return this.pendingPath;
 +        }
 +
-         if (this.path != null && !this.path.isDone() && targets.contains(this.targetPos)) {
++        if (this.pendingPath == null && this.path != null && !this.path.isDone() && targets.contains(this.targetPos)) {
              return this.path;
          }
-@@ -192,7 +_,42 @@
+ 
+@@ -189,10 +_,48 @@ public abstract class PathNavigation {
+         }
+         // Paper end - EntityPathfindEvent
+         ProfilerFiller profiler = Profiler.get();
++        boolean searchAsync = AsyncPathfinding.isEnabled() && this.supportsAsyncPathfinding();
++        if (searchAsync && !AsyncPathfinding.canSubmit()) {
++            return null; // Defer before capturing terrain when workers are saturated
++        }
++
          profiler.push("pathfind");
          BlockPos fromPos = above ? this.mob.blockPosition().above() : this.mob.blockPosition();
          int radius = (int)(maxPathLength + radiusOffset);
@@ -47,7 +75,7 @@
 +        ); // Papyrus - Entity-scoped virtual terrain
 +
 +        // Papyrus start - Async pathfinding from immutable world and mob snapshots
-+        if (this.supportsAsyncPathfinding()) {
++        if (searchAsync) {
 +            PathfindingMobSnapshot mobSnapshot;
 +            this.mob.onPathfindingStart();
 +            try {
@@ -68,17 +96,15 @@
 +                this.nodeEvaluator.canFloat(),
 +                this.nodeEvaluator.canWalkOverFences()
 +            );
-+            if (asyncPath != null) {
-+                profiler.pop();
-+                return asyncPath;
-+            }
++            profiler.pop();
++            return asyncPath;
 +        }
 +        // Papyrus end - Async pathfinding from immutable world and mob snapshots
 +
          Path path = this.pathFinder.findPath(region, this.mob, targets, maxPathLength, reachRange, this.maxVisitedNodesMultiplier);
          profiler.pop();
          if (path != null && path.getTarget() != null) {
-@@ -204,6 +_,13 @@
+@@ -204,17 +_,25 @@ public abstract class PathNavigation {
          return path;
      }
  
@@ -92,67 +118,95 @@
      // Paper start - Perf: Optimise pathfinding
      private int lastFailure = 0;
      private int pathfindFailures = 0;
-@@ -243,9 +_,25 @@
+     // Paper end - Perf: Optimise pathfinding
+ 
+     public boolean moveTo(final double x, final double y, final double z, final double speedModifier) {
+-        return this.moveTo(this.createPath(x, y, z, 1), speedModifier);
++        return this.moveTo(x, y, z, 1, speedModifier);
+     }
+ 
+     public boolean moveTo(final double x, final double y, final double z, final int reachRange, final double speedModifier) {
+-        return this.moveTo(this.createPath(x, y, z, reachRange), speedModifier);
++        Path newPath = this.createPath(x, y, z, reachRange);
++        return newPath != null && this.moveTo(newPath, speedModifier);
+     }
+ 
+     public boolean moveTo(final Entity target, final double speedModifier) {
+@@ -243,10 +_,25 @@ public abstract class PathNavigation {
  
      public boolean moveTo(final @Nullable Path newPath, final double speedModifier) {
          if (newPath == null) {
 -            this.path = null;
-+            this.cancelPendingPath();
++            this.stop();
              return false;
          }
-+
+ 
 +        // Papyrus start - Keep goals active while a worker calculates their path
 +        if (newPath instanceof AsyncPath asyncPath) {
-+            if (this.path != asyncPath) {
++            if (this.pendingPath != asyncPath) {
 +                this.cancelPendingPath();
-+                this.path = asyncPath;
++                this.pendingPath = asyncPath;
++                this.targetPos = asyncPath.getTarget();
++                this.reachRange = asyncPath.reachRange();
++                this.timeLastRecompute = this.level.getGameTime();
 +            }
-+            this.targetPos = asyncPath.getTarget();
-+            this.reachRange = asyncPath.reachRange();
 +            this.speedModifier = speedModifier;
-+            this.timeLastRecompute = this.level.getGameTime();
-+            this.lastStuckCheck = this.tick;
-+            this.lastStuckCheckPos = this.getTempMobPos();
 +            return true;
 +        }
 +        // Papyrus end - Keep goals active while a worker calculates their path
- 
++
++        this.cancelPendingPath();
          if (!newPath.sameAs(this.path)) {
              this.path = newPath;
-@@ -273,6 +_,10 @@
+         }
+@@ -268,16 +_,18 @@ public abstract class PathNavigation {
+     }
+ 
+     public @Nullable Path getPath() {
+-        return this.path;
++        return this.hasUsablePath() ? this.path : this.pendingPath;
+     }
  
      public void tick() {
          this.tick++;
-+        if (this.processPendingPath()) {
-+            return;
-+        }
-+
-         if (this.hasDelayedRecomputation) {
+-        if (this.hasDelayedRecomputation) {
++        if (this.hasDelayedRecomputation && this.pendingPath == null) {
              this.recomputePath();
          }
-@@ -295,9 +_,50 @@
+ 
+-        if (!this.isDone()) {
++        this.processPendingPath();
++
++        if (this.hasUsablePath()) {
+             if (this.canUpdatePath()) {
+                 this.followThePath();
+             } else if (this.path != null && !this.path.isDone()) {
+@@ -288,16 +_,50 @@ public abstract class PathNavigation {
+                 }
+             }
+ 
+-            if (!this.isDone()) {
++            if (this.hasUsablePath()) {
+                 Vec3 target = this.path.getNextEntityPos(this.mob);
+                 this.mob.getMoveControl().setWantedPosition(target.x, this.getGroundY(target), target.z, this.speedModifier);
+             }
          }
      }
  
 +    // Papyrus start - Tick-thread publication and stale-result rejection
-+    private boolean processPendingPath() {
-+        if (!(this.path instanceof AsyncPath asyncPath)) {
-+            return false;
++    private void processPendingPath() {
++        AsyncPath request = this.pendingPath;
++        if (request == null || !request.isProcessed()) {
++            return;
 +        }
-+        if (!asyncPath.isProcessed()) {
-+            return true;
-+        }
++        this.pendingPath = null;
 +
-+        Path processed = asyncPath.getProcessedPath();
-+        if (this.path != asyncPath) {
-+            return true;
-+        }
-+        if (processed == null
-+            || !asyncPath.isRegionStillValid(this.mob.getVirtualTerrainProvider())
-+            || !asyncPath.isStartStillValid(this.mob.position())) { // Papyrus - Entity-scoped virtual terrain
-+            this.path = null;
-+            this.hasDelayedRecomputation = this.targetPos != null;
-+            return true;
++        Path processed = request.getProcessedPath();
++        if (processed == null || processed.isDone()
++            || !request.isStartStillValid(this.mob.position())
++            || !request.isRegionStillValid(this.mob.getVirtualTerrainProvider())) {
++            this.hasDelayedRecomputation |= !this.hasUsablePath() && this.targetPos != null;
++            return;
 +        }
 +
 +        this.path = processed;
@@ -160,16 +214,14 @@
 +        this.resetStuckTimeout();
 +        if (!this.moveTo(processed, this.speedModifier)) {
 +            this.path = null;
-+            return true;
 +        }
-+        return false;
 +    }
 +
 +    private void cancelPendingPath() {
-+        if (this.path instanceof AsyncPath asyncPath) {
-+            asyncPath.cancel();
++        if (this.pendingPath != null) {
++            this.pendingPath.cancel();
++            this.pendingPath = null;
 +        }
-+        this.path = null;
 +    }
 +    // Papyrus end - Tick-thread publication and stale-result rejection
 +
@@ -182,16 +234,31 @@
      }
  
      protected void followThePath() {
-@@ -402,7 +_,7 @@
+@@ -393,8 +_,12 @@ public abstract class PathNavigation {
+         this.isStuck = false;
+     }
+ 
++    private boolean hasUsablePath() {
++        return this.path != null && !this.path.isDone();
++    }
++
+     public boolean isDone() {
+-        return this.path == null || this.path.isDone();
++        return this.pendingPath == null && !this.hasUsablePath();
+     }
+ 
+     public boolean isInProgress() {
+@@ -402,7 +_,9 @@ public abstract class PathNavigation {
      }
  
      public void stop() {
--        this.path = null;
-+        this.cancelPendingPath(); // Papyrus - Cancel superseded worker searches
++        this.cancelPendingPath();
+         this.path = null;
++        this.hasDelayedRecomputation = false;
      }
  
      protected abstract Vec3 getTempMobPos();
-@@ -414,7 +_,7 @@
+@@ -414,7 +_,7 @@ public abstract class PathNavigation {
              for (int i = 0; i < this.path.getNodeCount(); i++) {
                  Node node = this.path.getNode(i);
                  Node nextNode = i + 1 < this.path.getNodeCount() ? this.path.getNode(i + 1) : null;
@@ -200,7 +267,7 @@
                  if (state.is(BlockTags.CAULDRONS)) {
                      this.path.replaceNode(i, node.cloneAndMove(node.x, node.y + 1, node.z));
                      if (nextNode != null && node.y >= nextNode.y) {
-@@ -435,15 +_,15 @@
+@@ -435,15 +_,15 @@ public abstract class PathNavigation {
  
      protected static boolean isClearForMovementBetween(final Mob mob, final Vec3 startPos, final Vec3 stopPos, final boolean blockedByFluids) {
          Vec3 to = new Vec3(stopPos.x, stopPos.y + mob.getBbHeight() * 0.5, stopPos.z);

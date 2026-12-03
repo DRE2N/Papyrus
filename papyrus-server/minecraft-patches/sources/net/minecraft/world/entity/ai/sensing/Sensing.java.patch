@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/ai/sensing/Sensing.java
 +++ b/net/minecraft/world/entity/ai/sensing/Sensing.java
-@@ -1,46 +_,110 @@
+@@ -1,46 +_,174 @@
  package net.minecraft.world.entity.ai.sensing;
  
 -import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -8,6 +8,9 @@
 +import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 +import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 +import java.util.Iterator;
++import net.minecraft.core.SectionPos;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.util.Mth;
  import net.minecraft.util.profiling.Profiler;
  import net.minecraft.util.profiling.ProfilerFiller;
  import net.minecraft.world.entity.Entity;
@@ -18,7 +21,8 @@
 +    private static final int NEGATIVE_CACHE_TICKS = 2;
 +    private static final int MAX_CACHE_ENTRIES = 32;
 +    private static final int CACHE_PRUNE_INTERVAL = 20;
-+    private static final double MAX_REUSE_MOVEMENT_SQUARED = 0.0625;
++    private static final double MAX_REUSE_MOVEMENT = 0.25;
++    private static final int MAX_CACHED_RAY_SECTIONS = 32;
      private final Mob mob;
 -    private final IntSet seen = new IntOpenHashSet();
 -    private final IntSet unseen = new IntOpenHashSet();
@@ -52,11 +56,8 @@
 -
 -        if (this.unseen.contains(targetId)) {
 -            return false;
-+        long geometryRevision = this.mob.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
-+            ? serverLevel.getPathNavigationGeometryRevision()
-+            : 0L;
 +        LineOfSightCacheEntry cached = this.lineOfSightCache.get(targetId);
-+        if (cached != null && cached.canReuse(this.mob, target, geometryRevision)) {
++        if (cached != null && cached.canReuse(this.mob, target)) {
 +            return cached.visible;
          }
  
@@ -68,6 +69,14 @@
 -            this.seen.add(targetId);
 -        } else {
 -            this.unseen.add(targetId);
++        if (!(this.mob.level() instanceof ServerLevel level) || target.level() != level) {
++            return hasLineOfSight;
++        }
++        var provider = this.mob.getVirtualTerrainProvider();
++        SectionVersion[] sections = captureRaySections(level, provider, this.mob, target);
++        if (sections == null) {
++            return hasLineOfSight;
++        }
 +        if (this.lineOfSightCache.size() >= MAX_CACHE_ENTRIES && cached == null) {
 +            this.lineOfSightCache.clear();
          }
@@ -83,7 +92,8 @@
 +                target.getEyeY(),
 +                target.getZ(),
 +                this.mob.tickCount + (hasLineOfSight ? POSITIVE_CACHE_TICKS : NEGATIVE_CACHE_TICKS),
-+                geometryRevision,
++                provider,
++                sections,
 +                hasLineOfSight
 +            )
 +        );
@@ -93,6 +103,47 @@
 +    }
 +
 +    // Papyrus start - Cache line of sight across ticks
++    private static SectionVersion @org.jspecify.annotations.Nullable [] captureRaySections(
++        final ServerLevel level,
++        final de.erethon.papyrus.world.@org.jspecify.annotations.Nullable VirtualTerrainProvider provider,
++        final Mob source, final Entity target
++    ) {
++        // Include the allowed endpoint movement and the raycaster's edge tolerance.
++        double padding = MAX_REUSE_MOVEMENT + 0.001;
++        int minX = section(Math.min(source.getX(), target.getX()) - padding);
++        int minY = section(Math.min(source.getEyeY(), target.getEyeY()) - padding);
++        int minZ = section(Math.min(source.getZ(), target.getZ()) - padding);
++        int maxX = section(Math.max(source.getX(), target.getX()) + padding);
++        int maxY = section(Math.max(source.getEyeY(), target.getEyeY()) + padding);
++        int maxZ = section(Math.max(source.getZ(), target.getZ()) + padding);
++        long count = (maxX - minX + 1L) * (maxY - minY + 1L) * (maxZ - minZ + 1L);
++        if (count > MAX_CACHED_RAY_SECTIONS) {
++            return null;
++        }
++        SectionVersion[] sections = new SectionVersion[(int)count];
++        int index = 0;
++        for (int x = minX; x <= maxX; x++) {
++            for (int z = minZ; z <= maxZ; z++) {
++                var chunk = level.getChunkSource().getChunkNow(x, z);
++                for (int y = minY; y <= maxY; y++) {
++                    long key = SectionPos.asLong(x, y, z);
++                    sections[index++] = new SectionVersion(key, chunk, level.getPathNavigationSectionRevision(key),
++                        provider == null ? 0 : provider.getSectionRevision(key));
++                }
++            }
++        }
++        return sections;
++    }
++
++    private static int section(final double pos) {
++        return SectionPos.blockToSectionCoord(Mth.floor(pos));
++    }
++
++    private record SectionVersion(long key,
++        net.minecraft.world.level.chunk.@org.jspecify.annotations.Nullable ChunkAccess chunk,
++        long physicalRevision, long virtualRevision) {
++    }
++
 +    private record LineOfSightCacheEntry(
 +        Entity target,
 +        double sourceX,
@@ -102,15 +153,28 @@
 +        double targetY,
 +        double targetZ,
 +        int expiresAtTick,
-+        long geometryRevision,
++        de.erethon.papyrus.world.@org.jspecify.annotations.Nullable VirtualTerrainProvider provider,
++        SectionVersion[] sections,
 +        boolean visible
 +    ) {
-+        private boolean canReuse(final Mob source, final Entity target, final long geometryRevision) {
-+            return this.target == target
-+                && source.tickCount < this.expiresAtTick
-+                && this.geometryRevision == geometryRevision
-+                && distanceToSqr(this.sourceX, this.sourceY, this.sourceZ, source.getX(), source.getEyeY(), source.getZ()) <= MAX_REUSE_MOVEMENT_SQUARED
-+                && distanceToSqr(this.targetX, this.targetY, this.targetZ, target.getX(), target.getEyeY(), target.getZ()) <= MAX_REUSE_MOVEMENT_SQUARED;
++        private boolean canReuse(final Mob source, final Entity target) {
++            double toleranceSquared = MAX_REUSE_MOVEMENT * MAX_REUSE_MOVEMENT;
++            if (this.target != target || source.tickCount >= this.expiresAtTick
++                || !(source.level() instanceof ServerLevel level) || target.level() != level
++                || source.getVirtualTerrainProvider() != this.provider || this.provider != null && !this.provider.isValid()
++                || distanceToSqr(this.sourceX, this.sourceY, this.sourceZ, source.getX(), source.getEyeY(), source.getZ()) > toleranceSquared
++                || distanceToSqr(this.targetX, this.targetY, this.targetZ, target.getX(), target.getEyeY(), target.getZ()) > toleranceSquared) {
++                return false;
++            }
++            for (SectionVersion version : this.sections) {
++                long key = version.key();
++                if (version.physicalRevision() != level.getPathNavigationSectionRevision(key)
++                    || version.chunk() != level.getChunkSource().getChunkNow(SectionPos.x(key), SectionPos.z(key))
++                    || this.provider != null && version.virtualRevision() != this.provider.getSectionRevision(key)) {
++                    return false;
++                }
++            }
++            return true;
 +        }
 +
 +        private static double distanceToSqr(

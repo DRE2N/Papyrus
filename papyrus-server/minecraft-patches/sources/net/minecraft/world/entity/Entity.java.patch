@@ -14,15 +14,23 @@
      protected static final EntityDataAccessor<Byte> DATA_SHARED_FLAGS_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BYTE);
      protected static final int FLAG_ONFIRE = 0;
      private static final int FLAG_SHIFT_KEY_DOWN = 1;
-@@ -1098,8 +_,36 @@
+@@ -487,7 +_,7 @@
+     }
+     // Paper end - rewrite chunk system
+     // Paper start - optimise collisions
+-    private static float[] calculateStepHeights(final AABB box, final List<VoxelShape> voxels, final List<AABB> aabbs, final float stepHeight,
++    public static float[] calculateStepHeights(final AABB box, final List<VoxelShape> voxels, final List<AABB> aabbs, final float stepHeight,
+                                                 final float collidedY) {
+         final FloatArraySet ret = new FloatArraySet();
+ 
+@@ -1098,9 +_,37 @@
      }
  
      private boolean isFree(final AABB box) {
 -        return this.level().noCollision(this, box) && !this.level().containsAnyLiquid(box);
--    }
 +        return this.getVirtualTerrainCollisionGetter().noCollision(this, box) && !this.level().containsAnyLiquid(box); // Papyrus - Entity-scoped virtual terrain
-+    }
-+
+     }
+ 
 +    // Papyrus start - Entity-scoped virtual terrain
 +    public final void setVirtualTerrainProvider(final de.erethon.papyrus.world.@Nullable VirtualTerrainProvider provider) {
 +        if (this.virtualTerrainProvider == provider) {
@@ -50,15 +58,18 @@
 +        return this.getVirtualTerrainCollisionGetter().clip(context);
 +    }
 +    // Papyrus end - Entity-scoped virtual terrain
- 
++
      public void setOnGround(final boolean onGround) {
          this.onGround = onGround;
-@@ -1124,12 +_,12 @@
+         this.checkSupportingBlock(onGround, null);
+@@ -1124,12 +_,14 @@
          if (onGround) {
              AABB boundingBox = this.getBoundingBox();
              AABB testArea = new AABB(boundingBox.minX, boundingBox.minY - 1.0E-6, boundingBox.minZ, boundingBox.maxX, boundingBox.minY, boundingBox.maxZ);
 -            Optional<BlockPos> supportingBlock = this.level.findSupportingBlock(this, testArea);
-+            Optional<BlockPos> supportingBlock = this.getVirtualTerrainCollisionGetter().findSupportingBlock(this, testArea); // Papyrus - Entity-scoped virtual terrain
++            Optional<BlockPos> supportingBlock = this instanceof Mob mob && mob.movementMailbox != null && this.level instanceof ServerLevel server
++                ? server.movementWorkers.support(server, mob, mob.movementMailbox, boundingBox) : null;
++            if (supportingBlock == null) supportingBlock = this.getVirtualTerrainCollisionGetter().findSupportingBlock(this, testArea); // Papyrus - Entity-scoped virtual terrain
              if (supportingBlock.isPresent() || this.onGroundNoBlocks) {
                  this.mainSupportingBlockPos = supportingBlock;
              } else if (movement != null) {
@@ -89,6 +100,22 @@
              if (this.isLocalInstanceAuthoritative()) {
                  this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
              }
+@@ -1291,8 +_,13 @@
+                     }
+                 }
+ 
+-                float blockSpeedFactor = this.getBlockSpeedFactor();
+-                this.setDeltaMovement(this.getDeltaMovement().multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
++                Vec3 velocity = this.getDeltaMovement();
++                if (velocity.x != 0.0 || velocity.z != 0.0) {
++                    float blockSpeedFactor = this.getBlockSpeedFactor();
++                    if (blockSpeedFactor != 1.0F) {
++                        this.setDeltaMovement(velocity.multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
++                    }
++                }
+                 profiler.pop();
+             }
+         }
 @@ -1385,7 +_,7 @@
          float movedDistance = (float)(clippedMovement.length() * 0.6F);
          float horizontalMovedDistance = (float)(clippedMovement.horizontalDistance() * 0.6F);
@@ -146,7 +173,7 @@
                  : speedFactorHere;
          } else {
              return speedFactorHere;
-@@ -1687,10 +_,7 @@
+@@ -1687,10 +_,11 @@
              this.level, (Entity)(Object)this, entityQueryBox, entityAABBs, 0, null
          );
  
@@ -154,6 +181,10 @@
 -            this.level, (Entity)(Object)this, initialCollisionBox, potentialCollisionsVoxel, potentialCollisionsBB,
 -            ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.COLLISION_FLAG_CHECK_BORDER, null
 -        );
++        if (this instanceof Mob mob && this.level instanceof ServerLevel server && mob.movementMailbox != null) {
++            Vec3 resolved = server.movementWorkers.resolve(server, mob, mob.movementMailbox, currentBox, movement, entityAABBs);
++            if (resolved != null) return resolved;
++        }
 +        this.collectVirtualTerrainCollisions(initialCollisionBox, potentialCollisionsVoxel, potentialCollisionsBB); // Papyrus - Entity-scoped virtual terrain
          potentialCollisionsBB.addAll(entityAABBs);
          final Vec3 collided = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(movement, currentBox, potentialCollisionsVoxel, potentialCollisionsBB);
@@ -208,6 +239,25 @@
          return colliders.build();
      }
  
+@@ -1839,6 +_,18 @@
+ 
+     private void checkInsideBlocks(final List<Entity.Movement> movements, final InsideBlockEffectApplier.StepBasedCollector effectCollector) {
+         if (this.isAffectedByBlocks()) {
++            if (this instanceof Mob mob && mob.movementMailbox != null && this.level instanceof ServerLevel server
++                    && !server.getServer().debugSubscribers().hasAnySubscriberFor(DebugSubscriptions.ENTITY_BLOCK_INTERSECTIONS)) {
++                boolean clear = true;
++                for (Movement part : movements) {
++                    AABB swept = this.makeBoundingBox(part.from()).minmax(this.makeBoundingBox(part.to())).inflate(1e-7);
++                    if (!server.movementWorkers.clearContacts(server, mob, mob.movementMailbox, swept)) {
++                        clear = false;
++                        break;
++                    }
++                }
++                if (clear) return;
++            }
+             LongSet visitedBlocks = this.visitedBlocks;
+ 
+             for (Entity.Movement movement : movements) {
 @@ -1893,7 +_,7 @@
                  }
  
