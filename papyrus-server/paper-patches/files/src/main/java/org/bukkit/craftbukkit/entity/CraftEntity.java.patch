@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-@@ -99,9 +_,9 @@
+@@ -109,10 +_,10 @@
          .resolving(net.kyori.adventure.permission.PermissionChecker.POINTER, entity1 -> entity1::permissionValue)
          .build();
  
@@ -10,6 +10,7 @@
 -    private final EntityType entityType;
 +    protected EntityType entityType; // Papyrus - Make not final
      private EntityDamageEvent lastDamageEvent;
+     private final Map<Key, Predicate<org.bukkit.entity.Entity>> additionalAlliedRules = new HashMap<>();
      private final CraftPersistentDataContainer persistentDataContainer = new CraftPersistentDataContainer(CraftEntity.DATA_TYPE_REGISTRY);
      // Paper start - Folia shedulers
 @@ -113,6 +_,12 @@

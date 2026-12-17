@@ -276,7 +276,7 @@
              this.checkFallDamage(ya, onGround, state, pos);
          }
      }
-@@ -2125,7 +_,7 @@
+@@ -2130,7 +_,7 @@
                          GameEvent.HIT_GROUND,
                          this.position,
                          GameEvent.Context.of(
@@ -284,7 +284,7 @@
 +                            this, this.mainSupportingBlockPos.<BlockState>map(this::getVirtualTerrainBlockState).orElse(onState)
                          )
                      );
-             }
+                 } // Paper - Add EntityLandEvent
 @@ -2269,11 +_,11 @@
  
      @Deprecated

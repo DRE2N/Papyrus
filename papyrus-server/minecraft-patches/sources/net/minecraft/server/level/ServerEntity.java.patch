@@ -1,0 +1,46 @@
+--- a/net/minecraft/server/level/ServerEntity.java
++++ b/net/minecraft/server/level/ServerEntity.java
+@@ -109,7 +_,19 @@
+     }
+     // Paper end - fix desync when a player is added to the tracker
+ 
++    private boolean dormantMob;
++
+     public void sendChanges() {
++        if (this.entity instanceof net.minecraft.world.entity.Mob && this.trackedPlayers.isEmpty()) {
++            // updateDataBeforeSync can affect gameplay (e.g. the invisibility flag).
++            this.entity.updateDataBeforeSync();
++            this.entity.syncPosition = false;
++            this.entity.syncVelocity = false;
++            this.entity.needsSync = false;
++            this.tickCount++;
++            this.dormantMob = true;
++            return;
++        }
+         // Paper start - optimise collisions
+         if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this.entity).moonrise$isHardColliding()) {
+             this.teleportDelay = 9999;
+@@ -362,6 +_,23 @@
+             // CraftBukkit end
+         }
+ 
++        if (this.dormantMob) {
++            // The spawn packet reads the tracker's last transmitted position, velocity and angles.
++            // Start the new observer at the live state, with no unobserved interpolation history.
++            this.interpolationTracker.clear();
++            this.positionCodec.setBase(this.entity.trackingPosition());
++            this.lastSentMovement = this.entity.getDeltaMovement();
++            this.lastSentYRot = Mth.packDegrees(this.entity.getYRot());
++            this.lastSentXRot = Mth.packDegrees(this.entity.getXRot());
++            this.lastSentYHeadRot = Mth.packDegrees(this.entity.getYHeadRot());
++            this.wasOnGround = this.entity.onGround();
++            this.wasRiding = this.entity.isPassenger();
++            this.teleportDelay = 0;
++            this.lastPassengers = this.entity.getPassengers();
++            this.trackedDataValues = this.entity.getEntityData().getNonDefaultValues();
++            this.forceStateResync = true;
++            this.dormantMob = false;
++        }
+         Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
+         broadcast.accept(packet);
+         if (this.trackedDataValues != null) {

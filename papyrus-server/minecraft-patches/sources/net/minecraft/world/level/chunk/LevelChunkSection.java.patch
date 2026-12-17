@@ -1,0 +1,36 @@
+--- a/net/minecraft/world/level/chunk/LevelChunkSection.java
++++ b/net/minecraft/world/level/chunk/LevelChunkSection.java
+@@ -11,6 +_,9 @@
+ public class LevelChunkSection implements ca.spottedleaf.moonrise.patches.block_counting.BlockCountingChunkSection { // Paper - block counting
+     public static final int BIOME_CONTAINER_BITS = 2;
+     short nonEmptyBlockCount; // Paper - package private
++    private long collisionRevision;
++    public long collisionRevision() { return collisionRevision; }
++
+     private short fluidCount;
+     private short tickingBlockCount;
+     private short tickingFluidCount;
+@@ -94,6 +_,7 @@
+             return;
+         }
+ 
++        collisionRevision++;
+         if (this.isClient) {
+             if (ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.isSpecialCollidingBlock(newState)) {
+                 this.specialCollidingBlocks = CLIENT_FORCED_SPECIAL_COLLIDING_BLOCKS;
+@@ -190,6 +_,7 @@
+     }
+ 
+     public void recalcBlockCounts() {
++        collisionRevision++;
+         // Paper start - block counting
+         // reset, then recalculate
+         this.nonEmptyBlockCount = (short)0;
+@@ -269,6 +_,7 @@
+         this.nonEmptyBlockCount = buffer.readShort();
+         this.fluidCount = buffer.readShort();
+         this.states.read(buffer);
++        collisionRevision++;
+         PalettedContainer<Holder<Biome>> biomes = this.biomes.recreate();
+         biomes.read(buffer);
+         this.biomes = biomes;

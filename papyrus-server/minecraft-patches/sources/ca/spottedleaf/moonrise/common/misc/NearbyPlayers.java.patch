@@ -1,0 +1,26 @@
+--- a/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java
++++ b/ca/spottedleaf/moonrise/common/misc/NearbyPlayers.java
+@@ -22,6 +_,7 @@
+         GENERAL,
+         GENERAL_SMALL,
+         GENERAL_REALLY_SMALL,
++        MOB_TRACKING,
+         TICK_VIEW_DISTANCE,
+         VIEW_DISTANCE,
+         // Moonrise start - chunk tick iteration
+@@ -51,6 +_,7 @@
+     public static final int TOTAL_MAP_TYPES = MAP_TYPES.length;
+ 
+     private static final int GENERAL_AREA_VIEW_DISTANCE = MoonriseConstants.MAX_VIEW_DISTANCE + 1;
++    public static final int MOB_TRACKING_RADIUS_CHUNKS = 6;
+     private static final int GENERAL_SMALL_VIEW_DISTANCE = 10;
+     private static final int GENERAL_REALLY_SMALL_VIEW_DISTANCE = 3;
+ 
+@@ -121,6 +_,7 @@
+         players[NearbyMapType.GENERAL.ordinal()].update(chunk.x(), chunk.z(), GENERAL_AREA_VIEW_DISTANCE);
+         players[NearbyMapType.GENERAL_SMALL.ordinal()].update(chunk.x(), chunk.z(), GENERAL_SMALL_VIEW_DISTANCE);
+         players[NearbyMapType.GENERAL_REALLY_SMALL.ordinal()].update(chunk.x(), chunk.z(), GENERAL_REALLY_SMALL_VIEW_DISTANCE);
++        players[NearbyMapType.MOB_TRACKING.ordinal()].update(chunk.x(), chunk.z(), MOB_TRACKING_RADIUS_CHUNKS);
+         players[NearbyMapType.TICK_VIEW_DISTANCE.ordinal()].update(chunk.x(), chunk.z(), PlatformHooks.get().getTickViewDistance(player));
+         players[NearbyMapType.VIEW_DISTANCE.ordinal()].update(chunk.x(), chunk.z(), PlatformHooks.get().getViewDistance(player));
+         players[NearbyMapType.SPAWN_RANGE.ordinal()].update(chunk.x(), chunk.z(), ChunkTickConstants.PLAYER_SPAWN_TRACK_RANGE); // Moonrise - chunk tick iteration

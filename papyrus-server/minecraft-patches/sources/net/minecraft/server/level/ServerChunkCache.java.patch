@@ -1,0 +1,155 @@
+--- a/net/minecraft/server/level/ServerChunkCache.java
++++ b/net/minecraft/server/level/ServerChunkCache.java
+@@ -158,20 +_,23 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+     }
+     // Paper end - rewrite chunk system
+     // Paper start - chunk tick iteration optimisations
+-    private final ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom shuffleRandom = new ca.spottedleaf.moonrise.common.util.SimpleThreadUnsafeRandom(0L);
+     private void iterateTickingChunksFaster() {
+         final ServerLevel world = this.level;
+         final int randomTickSpeed = world.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+ 
+         // TODO check on update: impl of forEachBlockTickingChunk will only iterate ENTITY ticking chunks!
+         // TODO check on update: consumer just runs tickChunk
+-        final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.level.chunk.LevelChunk> entityTickingChunks = ((ca.spottedleaf.moonrise.patches.chunk_system.level.ChunkSystemServerLevel)world).moonrise$getEntityTickingChunks();
++        final ca.spottedleaf.moonrise.common.list.ReferenceList<net.minecraft.world.level.chunk.LevelChunk> entityTickingChunks = world.getTerrainTickingChunks();
+ 
+         // note: we can use the backing array here because:
+         // 1. we do not care about new additions
+         // 2. _removes_ are impossible at this stage in the tick
+         final LevelChunk[] raw = entityTickingChunks.getRawDataUnchecked();
+         final int size = entityTickingChunks.size();
++        if (size == 0 || randomTickSpeed == 0) {
++            ((ca.spottedleaf.moonrise.patches.chunk_system.server.ChunkSystemMinecraftServer)this.level.getServer()).moonrise$executeMidTickTasks();
++            return;
++        }
+ 
+         java.util.Objects.checkFromToIndex(0, size, raw.length);
+         for (int i = 0; i < size; ++i) {
+@@ -532,7 +_,56 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+     }
+ 
+     private void tickChunks(final ProfilerFiller profiler) {
++        boolean doMobSpawning = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty();
++        boolean spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L
++            && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L;
++        List<MobCategory> spawningCategories = doMobSpawning && (this.spawnEnemies || this.spawnFriendlies)
++            ? NaturalSpawner.getScheduledSpawningCategories(this.spawnFriendlies, this.spawnEnemies, spawnPersistent, this.level)
++            : List.of();
+         profiler.push("naturalSpawnCount");
++        NaturalSpawner.SpawnState spawnCookie = this.countNaturalSpawns(!spawningCategories.isEmpty());
++        this.lastSpawnState = spawnCookie;
++        if (!spawningCategories.isEmpty()) {
++            for (ServerPlayer player : this.level.players()) {
++                int chunkRange = Math.min(level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance());
++                chunkRange = Math.min(chunkRange, 8);
++                player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte) chunkRange);
++                player.playerNaturallySpawnedEvent.callEvent();
++            }
++            NaturalSpawner.applyGlobalSpawnCaps(this.level, spawnCookie, spawningCategories);
++        }
++
++        boolean thunder = this.level.isThundering() && !this.level.paperConfig().environment.disableThunder;
++        if (!this.level.usesSurfaceSpawning() || thunder || !spawningCategories.isEmpty()) {
++            List<LevelChunk> spawningChunks = this.spawningChunks;
++            try {
++                profiler.popPush("filteringSpawningChunks");
++                this.chunkMap.collectSpawningChunks(spawningChunks);
++                profiler.popPush("shuffleSpawningChunks");
++                if (!this.level.paperConfig().entities.spawning.perPlayerMobSpawns) Util.shuffle(spawningChunks, this.level.getRandom());
++                profiler.popPush("tickSpawningChunks");
++                for (LevelChunk chunk : spawningChunks) {
++                    this.tickSpawningChunk(chunk, spawningCategories, spawnCookie);
++                }
++            } finally {
++                spawningChunks.clear();
++            }
++        }
++
++        profiler.popPush("tickTickingChunks");
++        this.iterateTickingChunksFaster();
++        if (doMobSpawning) {
++            profiler.popPush("customSpawners");
++            this.level.tickCustomSpawners(this.spawnEnemies);
++        }
++
++        profiler.pop();
++    }
++
++    private NaturalSpawner.@Nullable SpawnState countNaturalSpawns(final boolean categoriesDue) {
++        if (this.level.usesSurfaceSpawning() && !categoriesDue) {
++            return null;
++        }
+         int chunkCount = this.distanceManager.getNaturalSpawnChunkCount();
+         // Paper start - Optional per player mob spawns
+         NaturalSpawner.SpawnState spawnCookie;
+@@ -556,62 +_,19 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+             spawnCookie = NaturalSpawner.createState(chunkCount, this.level, this::getFullChunk, !this.level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(this.chunkMap) : null, false);
+         }
+         // Paper end - Optional per player mob spawns
+-        this.lastSpawnState = spawnCookie;
+-        boolean doMobSpawning = this.level.getGameRules().get(GameRules.SPAWN_MOBS) && !this.level.players().isEmpty(); // CraftBukkit
+-        int tickSpeed = this.level.getGameRules().get(GameRules.RANDOM_TICK_SPEED);
+-        List<MobCategory> spawningCategories;
+-        if (doMobSpawning && (this.spawnEnemies || this.spawnFriendlies)) { // Paper
+-            // Paper start - PlayerNaturallySpawnCreaturesEvent
+-            for (ServerPlayer player : this.level.players()) {
+-                int chunkRange = Math.min(level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance());
+-                chunkRange = Math.min(chunkRange, 8);
+-                player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte) chunkRange);
+-                player.playerNaturallySpawnedEvent.callEvent();
+-            }
+-            // Paper end - PlayerNaturallySpawnCreaturesEvent
+-            boolean spawnPersistent = this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) != 0L && this.level.getGameTime() % this.level.ticksPerSpawnCategory.getLong(org.bukkit.entity.SpawnCategory.ANIMAL) == 0L; // CraftBukkit
+-            spawningCategories = NaturalSpawner.getFilteredSpawningCategories(spawnCookie, this.spawnFriendlies, this.spawnEnemies, spawnPersistent, this.level); // CraftBukkit
+-        } else {
+-            spawningCategories = List.of();
+-        }
+-
+-        List<LevelChunk> spawningChunks = this.spawningChunks;
+-
+-        try {
+-            profiler.popPush("filteringSpawningChunks");
+-            this.chunkMap.collectSpawningChunks(spawningChunks);
+-            profiler.popPush("shuffleSpawningChunks");
+-            // Paper start - chunk tick iteration optimisation
+-            this.shuffleRandom.setSeed(this.level.getRandom().nextLong());
+-            if (!this.level.paperConfig().entities.spawning.perPlayerMobSpawns) Util.shuffle(spawningChunks, this.level.getRandom()); // Paper - Optional per player mob spawns; do not need this when per-player is enabled
+-            // Paper end - chunk tick iteration optimisation
+-            profiler.popPush("tickSpawningChunks");
+-
+-            for (LevelChunk chunk : spawningChunks) {
+-                this.tickSpawningChunk(chunk, spawningCategories, spawnCookie);
+-            }
+-        } finally {
+-            spawningChunks.clear();
+-        }
+-
+-        profiler.popPush("tickTickingChunks");
+-        this.iterateTickingChunksFaster(); // Paper - chunk tick iteration optimizations
+-        if (doMobSpawning) {
+-            profiler.popPush("customSpawners");
+-            this.level.tickCustomSpawners(this.spawnEnemies);
+-        }
+-
+-        profiler.pop();
++        return spawnCookie;
+     }
+ 
+-    private void tickSpawningChunk(final LevelChunk chunk, final List<MobCategory> spawningCategories, final NaturalSpawner.SpawnState spawnCookie) {
++    private void tickSpawningChunk(final LevelChunk chunk, final List<MobCategory> spawningCategories, final NaturalSpawner.@Nullable SpawnState spawnCookie) {
+         ChunkPos chunkPos = chunk.getPos();
+-        chunk.incrementInhabitedTime();
+-        if (true) { // Paper - rewrite chunk system
++        if (!this.level.usesSurfaceSpawning()) {
++            chunk.incrementInhabitedTime();
++        }
++        if (this.level.allowsTerrainSimulation(chunkPos.pack())) {
+             this.level.tickThunder(chunk);
+         }
+ 
+-        if (!spawningCategories.isEmpty()) {
++        if (spawnCookie != null && !spawningCategories.isEmpty()) {
+             if (this.level.getWorldBorder().isWithinBounds(chunkPos)) { // Paper - rewrite chunk system
+                 NaturalSpawner.spawnForChunk(this.level, chunk, spawnCookie, spawningCategories);
+             }

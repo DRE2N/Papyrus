@@ -1,10 +1,17 @@
 --- a/paper-server/build.gradle.kts
 +++ b/paper-server/build.gradle.kts
-@@ -21,6 +21,16 @@
- paperweight {
+@@ -8,7 +_,6 @@
+     `maven-publish`
+     idea
+     id("io.papermc.paperweight.core")
+-    id("io.papermc.paperweight.paper-checkstyle")
+     id("io.papermc.fill.gradle") version "1.0.14"
+ }
+ 
+@@ -23,15 +_,21 @@
      minecraftVersion = providers.gradleProperty("mcVersion")
      gitFilePatches = false
-+
+ 
 +    val papyrus = forks.register("papyrus") {
 +        upstream.patchDir("paperServer") {
 +            upstreamPath = "paper-server"
@@ -14,10 +21,20 @@
 +        }
 +    }
 +    activeFork = papyrus
- 
++
      updatingMinecraft {
          //oldPaperCommit = "e5fe71723e2ffde7cc9fafc085ac3bb73e63175e"
-@@ -86,7 +96,9 @@
+     }
+ }
+ 
+-paperCheckstyle {
+-    directoriesToSkipFile = layout.projectDirectory.file(".checkstyle/ignored_directories.txt")
+-}
+-
+ tasks.generateDevelopmentBundle {
+     libraryRepositories.addAll(
+         "https://repo.maven.apache.org/maven2/",
+@@ -91,7 +_,9 @@
      }
  }
  
@@ -28,25 +45,25 @@
  configurations.named(log4jPlugins.compileClasspathConfigurationName) {
      extendsFrom(configurations.compileClasspath.get())
  }
-@@ -109,7 +121,7 @@
+@@ -114,7 +_,7 @@
  }
  
  dependencies {
 -    implementation(project(":paper-api"))
 +    implementation(project(":papyrus-api"))
-     implementation("ca.spottedleaf:leafpile:1.2.2")
-     implementation("org.jline:jline-terminal-ffm:3.27.1") // use ffm on java 22+
-     implementation("org.jline:jline-terminal-jni:3.27.1") // fall back to jni on java 21
-@@ -157,6 +169,8 @@
+     implementation(platform("ca.spottedleaf.leafpile:bom:1.3.3"))
+     implementation("ca.spottedleaf.leafpile:common")
+     implementation("ca.spottedleaf.leafpile:concurrentutil")
+@@ -165,6 +_,8 @@
      // Spark
      implementation("me.lucko:spark-api:0.1-20240720.200737-2")
-     implementation("me.lucko:spark-paper:1.10.180")
+     implementation("me.lucko:spark-paper:1.10.191")
 +
 +    implementation("de.erethon:bedrock:1.5.18") // Erethon
  }
  
  tasks.jar {
-@@ -171,14 +185,14 @@
+@@ -179,14 +_,14 @@
          val gitBranch = git.exec(providers, "rev-parse", "--abbrev-ref", "HEAD").get().trim()
          attributes(
              "Main-Class" to "org.bukkit.craftbukkit.Main",
@@ -66,8 +83,8 @@
              "Build-Number" to (build ?: ""),
              "Build-Time" to buildTime.toString(),
              "Git-Branch" to gitBranch,
-@@ -246,7 +260,7 @@
-     jvmArgumentProviders.add(provider)
+@@ -264,7 +_,7 @@
+     )
  }
  
 -val generatedDir: java.nio.file.Path = layout.projectDirectory.dir("src/generated/java").asFile.toPath()
@@ -75,13 +92,12 @@
  idea {
      module {
          generatedSourceDirs.add(generatedDir.toFile())
-@@ -256,7 +270,13 @@
+@@ -274,7 +_,13 @@
      main {
          java {
              srcDir(generatedDir)
--        }
 +            srcDir("../paper-server/src/main/java")
-+        }
+         }
 +        resources { srcDir("../paper-server/src/main/resources") }
 +    }
 +    test {

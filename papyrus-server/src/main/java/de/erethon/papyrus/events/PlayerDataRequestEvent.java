@@ -1,8 +1,7 @@
 package de.erethon.papyrus.events;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerPlayer;
-import org.bukkit.entity.Player;
+import org.bukkit.Bukkit;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
@@ -17,6 +16,9 @@ public class PlayerDataRequestEvent extends Event {
     private Optional<CompoundTag> tag = null;
 
     public PlayerDataRequestEvent(String uuid) {
+        // PrepareSpawnTask can run on Paper's configuration worker in 26.3.
+        // Main-thread reloads still dispatch a synchronous event.
+        super(!Bukkit.isPrimaryThread());
         this.uuid = uuid;
     }
 

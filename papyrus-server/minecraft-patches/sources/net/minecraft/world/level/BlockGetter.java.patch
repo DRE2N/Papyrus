@@ -1,0 +1,23 @@
+--- a/net/minecraft/world/level/BlockGetter.java
++++ b/net/minecraft/world/level/BlockGetter.java
+@@ -217,9 +_,19 @@
+ 
+             return true;
+         } else {
++            AABB startBox = aabbAtTarget.move(-travel.x, -travel.y, -travel.z);
++            // With both corners in their original voxels the whole linear sweep visits only the start set.
++            if (Mth.floor(startBox.minX) == Mth.floor(aabbAtTarget.minX) && Mth.floor(startBox.maxX) == Mth.floor(aabbAtTarget.maxX)
++                && Mth.floor(startBox.minY) == Mth.floor(aabbAtTarget.minY) && Mth.floor(startBox.maxY) == Mth.floor(aabbAtTarget.maxY)
++                && Mth.floor(startBox.minZ) == Mth.floor(aabbAtTarget.minZ) && Mth.floor(startBox.maxZ) == Mth.floor(aabbAtTarget.maxZ)) {
++                for (BlockPos pos : BlockPos.betweenCornersInDirection(startBox, travel)) {
++                    if (!visitor.visit(pos, 0)) return false;
++                }
++                return true;
++            }
+             LongSet visitedBlocks = new LongOpenHashSet();
+ 
+-            for (BlockPos blockPos : BlockPos.betweenCornersInDirection(aabbAtTarget.move(travel.scale(-1.0)), travel)) {
++            for (BlockPos blockPos : BlockPos.betweenCornersInDirection(startBox, travel)) {
+                 if (!visitor.visit(blockPos, 0)) {
+                     return false;
+                 }

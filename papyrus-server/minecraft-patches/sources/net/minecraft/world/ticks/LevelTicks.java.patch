@@ -1,0 +1,33 @@
+--- a/net/minecraft/world/ticks/LevelTicks.java
++++ b/net/minecraft/world/ticks/LevelTicks.java
+@@ -31,6 +_,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
+ public class LevelTicks<T> implements LevelTickAccess<T> {
+     private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (o1, o2) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER.compare(o1.peek(), o2.peek());
+     private final LongPredicate tickCheck;
++    private final LongPredicate scheduleCheck;
+     private final Long2ObjectMap<LevelChunkTicks<T>> allContainers = new Long2ObjectOpenHashMap<>();
+     private final Long2LongMap nextTickForContainer = Util.make(new Long2LongOpenHashMap(), m -> m.defaultReturnValue(Long.MAX_VALUE));
+     private final Queue<LevelChunkTicks<T>> containersToTick = new PriorityQueue<>(CONTAINER_DRAIN_ORDER);
+@@ -44,7 +_,12 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+     };
+ 
+     public LevelTicks(final LongPredicate tickCheck) {
++        this(tickCheck, chunk -> true);
++    }
++
++    public LevelTicks(final LongPredicate tickCheck, final LongPredicate scheduleCheck) {
+         this.tickCheck = tickCheck;
++        this.scheduleCheck = scheduleCheck;
+     }
+ 
+     public void addContainer(final ChunkPos pos, final LevelChunkTicks<T> container) {
+@@ -70,6 +_,9 @@ public class LevelTicks<T> implements LevelTickAccess<T> {
+     @Override
+     public void schedule(final ScheduledTick<T> tick) {
+         long chunkKey = ChunkPos.pack(tick.pos());
++        if (!this.scheduleCheck.test(chunkKey)) {
++            return;
++        }
+         LevelChunkTicks<T> tickContainer = this.allContainers.get(chunkKey);
+         if (tickContainer == null) {
+             Util.logAndPauseIfInIde("Trying to schedule tick in not loaded position " + tick.pos());

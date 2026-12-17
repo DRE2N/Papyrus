@@ -1,9 +1,11 @@
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
-@@ -217,16 +_,17 @@
+@@ -217,19 +_,17 @@
      }
  
      // Paper start
+-    private int inactiveTickDisableCounter;
+-
 +    public de.erethon.papyrus.world.MobMovementWorkers.Mailbox movementMailbox;
 +
 +    public final void prepareParallelMovement(ServerLevel level) {
@@ -15,7 +17,8 @@
      public void inactiveTick() {
          super.inactiveTick();
 -        if (!this.aware) return; // Paper - Do not tick AI for inactive unaware mobs
--        if (this.goalSelector.inactiveTick()) {
+-        final boolean isThrottled = this.level().paperConfig().entities.behavior.inactiveMobGoalSelectorThrottleRate.enabled() && inactiveTickDisableCounter++ % this.level().paperConfig().entities.behavior.inactiveMobGoalSelectorThrottleRate.intValue() != 0; // Paper - Throttle inactive goal selector ticking
+-        if (this.goalSelector.inactiveTick() && !isThrottled) {
 -            this.goalSelector.tick();
 -        }
 -        if (this.targetSelector.inactiveTick()) {
