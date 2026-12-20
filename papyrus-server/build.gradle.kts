@@ -173,7 +173,7 @@ dependencies {
     implementation("me.lucko:spark-api:0.1-20240720.200737-2")
     implementation("me.lucko:spark-paper:1.10.191")
 
-    implementation("de.erethon:bedrock:1.5.18") // Erethon
+    implementation("de.erethon:bedrock:1.5.19") // Erethon
 }
 
 tasks.jar {
