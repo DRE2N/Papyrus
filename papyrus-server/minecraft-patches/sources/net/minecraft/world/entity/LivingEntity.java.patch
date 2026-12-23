@@ -134,10 +134,12 @@
      protected boolean shouldTakeDrowningDamage() {
          return this.getAirSupply() <= -20;
      }
-@@ -1453,8 +_,141 @@
+@@ -1453,8 +_,154 @@
          return this.hurtTime > 0;
      }
  
++    private final de.erethon.papyrus.combat.EnvironmentalDamageCooldown environmentalDamageCooldown = new de.erethon.papyrus.combat.EnvironmentalDamageCooldown();
++
 +    public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount, CraftPDamageType damageType) {
 +        if (isInvulnerable() || isRemoved() || dead || getHealth() <= 0F || isInvulnerableTo((ServerLevel) level, damageSource) || level().isClientSide()) {
 +            de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "invulnerable_or_dead", damageSource, amount);
@@ -160,6 +162,17 @@
 +        if (basicContact && this.damageCooldownTime > 0) {
 +            de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "hurt_immunity", damageSource, amount);
 +            return false;
++        }
++        // Fire, lava, cacti etc. hit every tick. GENERIC is what plugins use for custom damage, so it is left alone.
++        if (attacker == null && directEntity == null
++                && combatSource.type() == de.erethon.papyrus.combat.CombatSource.Type.BASIC_ATTACK
++                && !damageSource.is(net.minecraft.world.damagesource.DamageTypes.GENERIC)
++                && !damageSource.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
++            amount = this.environmentalDamageCooldown.accept(level.getGameTime(), amount);
++            if (amount <= 0) {
++                de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "environment_cooldown", damageSource, amount);
++                return false;
++            }
 +        }
 +        double requestedDamage = amount;
 +        double finalDmg = amount;
