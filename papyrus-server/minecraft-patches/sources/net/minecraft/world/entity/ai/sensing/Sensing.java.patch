@@ -69,6 +69,8 @@
 -            this.seen.add(targetId);
 -        } else {
 -            this.unseen.add(targetId);
+-        }
+-
 +        if (!(this.mob.level() instanceof ServerLevel level) || target.level() != level) {
 +            return hasLineOfSight;
 +        }
@@ -79,8 +81,7 @@
 +        }
 +        if (this.lineOfSightCache.size() >= MAX_CACHE_ENTRIES && cached == null) {
 +            this.lineOfSightCache.clear();
-         }
--
++        }
 +        this.lineOfSightCache.put(
 +            targetId,
 +            new LineOfSightCacheEntry(

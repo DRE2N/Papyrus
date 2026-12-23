@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/attribute/Attribute.java
 +++ b/src/main/java/org/bukkit/attribute/Attribute.java
-@@ -160,6 +_,42 @@
+@@ -181,6 +_,42 @@
       */
      Attribute NAME_TAG_DISTANCE = getAttribute("name_tag_distance");
  

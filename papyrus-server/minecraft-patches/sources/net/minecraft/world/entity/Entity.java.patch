@@ -1,7 +1,7 @@
 --- a/net/minecraft/world/entity/Entity.java
 +++ b/net/minecraft/world/entity/Entity.java
-@@ -309,7 +_,12 @@
-     protected boolean wasEyeInWater;
+@@ -303,7 +_,12 @@
+     protected final EntityFluidInteraction fluidInteraction = new EntityFluidInteraction();
      private int invulnerableTime;
      protected boolean firstTick = true;
 -    protected final SynchedEntityData entityData;
@@ -14,7 +14,7 @@
      protected static final EntityDataAccessor<Byte> DATA_SHARED_FLAGS_ID = SynchedEntityData.defineId(Entity.class, EntityDataSerializers.BYTE);
      protected static final int FLAG_ONFIRE = 0;
      private static final int FLAG_SHIFT_KEY_DOWN = 1;
-@@ -487,7 +_,7 @@
+@@ -482,7 +_,7 @@
      }
      // Paper end - rewrite chunk system
      // Paper start - optimise collisions
@@ -23,14 +23,15 @@
                                                  final float collidedY) {
          final FloatArraySet ret = new FloatArraySet();
  
-@@ -1098,9 +_,37 @@
+@@ -1086,8 +_,36 @@
      }
  
      private boolean isFree(final AABB box) {
 -        return this.level().noCollision(this, box) && !this.level().containsAnyLiquid(box);
+-    }
 +        return this.getVirtualTerrainCollisionGetter().noCollision(this, box) && !this.level().containsAnyLiquid(box); // Papyrus - Entity-scoped virtual terrain
-     }
- 
++    }
++
 +    // Papyrus start - Entity-scoped virtual terrain
 +    public final void setVirtualTerrainProvider(final de.erethon.papyrus.world.@Nullable VirtualTerrainProvider provider) {
 +        if (this.virtualTerrainProvider == provider) {
@@ -54,15 +55,14 @@
 +        return this.getVirtualTerrainCollisionGetter().getBlockState(position);
 +    }
 +
-+    public final BlockHitResult clipVirtualTerrain(final ClipContext context) {
++    public final net.minecraft.world.phys.BlockHitResult clipVirtualTerrain(final ClipContext context) {
 +        return this.getVirtualTerrainCollisionGetter().clip(context);
 +    }
 +    // Papyrus end - Entity-scoped virtual terrain
-+
+ 
      public void setOnGround(final boolean onGround) {
          this.onGround = onGround;
-         this.checkSupportingBlock(onGround, null);
-@@ -1124,12 +_,14 @@
+@@ -1112,12 +_,14 @@
          if (onGround) {
              AABB boundingBox = this.getBoundingBox();
              AABB testArea = new AABB(boundingBox.minX, boundingBox.minY - 1.0E-6, boundingBox.minZ, boundingBox.maxX, boundingBox.minY, boundingBox.maxZ);
@@ -79,44 +79,32 @@
                  this.mainSupportingBlockPos = supportingBlock;
              }
  
-@@ -1218,8 +_,9 @@
-                 if (this.fallDistance != 0.0 && movementLength >= 1.0) {
-                     double checkDistance = Math.min(movement.length(), 8.0);
-                     Vec3 checkTo = this.position().add(movement.normalize().scale(checkDistance));
--                    BlockHitResult hitResult = this.level()
--                        .clip(new ClipContext(this.position(), checkTo, ClipContext.Block.FALLDAMAGE_RESETTING, ClipContext.Fluid.WATER, this));
-+                    BlockHitResult hitResult = this.clipVirtualTerrain(
-+                        new ClipContext(this.position(), checkTo, ClipContext.Block.FALLDAMAGE_RESETTING, ClipContext.Fluid.WATER, this)
-+                    ); // Papyrus - Entity-scoped virtual terrain
-                     if (hitResult.getType() != HitResult.Type.MISS) {
-                         this.resetFallDistance();
-                     }
-@@ -1251,7 +_,7 @@
+@@ -1229,7 +_,7 @@
              }
  
              BlockPos effectPos = this.getOnPosLegacy();
 -            BlockState effectState = this.level().getBlockState(effectPos);
 +            BlockState effectState = this.getVirtualTerrainBlockState(effectPos); // Papyrus - Entity-scoped virtual terrain
-             if (this.isLocalInstanceAuthoritative()) {
-                 this.checkFallDamage(movement.y, this.onGround(), effectState, effectPos);
+             if (this.canSimulateMovement() && (movedVertically && this.verticalCollision || this.horizontalCollision)) {
+                 this.restituteMovementAfterCollisions(effectState, xCollision, zCollision, movement);
              }
-@@ -1291,8 +_,13 @@
-                     }
+@@ -1262,8 +_,13 @@
                  }
- 
--                float blockSpeedFactor = this.getBlockSpeedFactor();
--                this.setDeltaMovement(this.getDeltaMovement().multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
-+                Vec3 velocity = this.getDeltaMovement();
-+                if (velocity.x != 0.0 || velocity.z != 0.0) {
-+                    float blockSpeedFactor = this.getBlockSpeedFactor();
-+                    if (blockSpeedFactor != 1.0F) {
-+                        this.setDeltaMovement(velocity.multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
-+                    }
-+                }
-                 profiler.pop();
              }
+ 
+-            float blockSpeedFactor = this.getBlockSpeedFactor();
+-            this.setDeltaMovement(this.getDeltaMovement().multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
++            Vec3 velocity = this.getDeltaMovement();
++            if (velocity.x != 0.0 || velocity.z != 0.0) {
++                float blockSpeedFactor = this.getBlockSpeedFactor();
++                if (blockSpeedFactor != 1.0F) {
++                    this.setDeltaMovement(velocity.multiply(blockSpeedFactor, 1.0, blockSpeedFactor));
++                }
++            }
+             profiler.pop();
          }
-@@ -1385,7 +_,7 @@
+         // Paper start - detailed watchdog information
+@@ -1355,7 +_,7 @@
          float movedDistance = (float)(clippedMovement.length() * 0.6F);
          float horizontalMovedDistance = (float)(clippedMovement.horizontalDistance() * 0.6F);
          BlockPos supportingPos = this.getOnPos();
@@ -125,16 +113,16 @@
          boolean climbing = this.isStateClimbable(supportingState);
          this.moveDist += climbing ? movedDistance : horizontalMovedDistance;
          this.flyDist += movedDistance;
-@@ -1465,7 +_,7 @@
+@@ -1434,7 +_,7 @@
+     protected void applyEffectsFromBlocks(final List<Entity.Movement> movements, final boolean accumulateFallDistace) {
          if (this.isAffectedByBlocks()) {
+             BlockPos effectPos = this.getOnPosLegacy();
+-            BlockState effectState = this.level().getBlockState(effectPos);
++            BlockState effectState = this.getVirtualTerrainBlockState(effectPos); // Papyrus - Entity-scoped virtual terrain
              if (this.onGround()) {
-                 BlockPos effectPos = this.getOnPosLegacy();
--                BlockState effectState = this.level().getBlockState(effectPos);
-+                BlockState effectState = this.getVirtualTerrainBlockState(effectPos); // Papyrus - Entity-scoped virtual terrain
                  effectState.getBlock().stepOn(this.level(), effectPos, effectState, this);
              }
- 
-@@ -1571,13 +_,14 @@
+@@ -1554,13 +_,14 @@
      }
  
      protected BlockPos getOnPos(final float offset) {
@@ -151,7 +139,7 @@
              return (!(offset <= 0.5) || !belowState.is(BlockTags.FENCES))
                      && !belowState.is(BlockTags.WALLS)
                      && !(belowState.getBlock() instanceof FenceGateBlock)
-@@ -1592,17 +_,17 @@
+@@ -1575,17 +_,17 @@
      }
  
      protected float getBlockJumpFactor() {
@@ -173,7 +161,7 @@
                  : speedFactorHere;
          } else {
              return speedFactorHere;
-@@ -1687,10 +_,11 @@
+@@ -1670,10 +_,11 @@
              this.level, (Entity)(Object)this, entityQueryBox, entityAABBs, 0, null
          );
  
@@ -189,7 +177,7 @@
          potentialCollisionsBB.addAll(entityAABBs);
          final Vec3 collided = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(movement, currentBox, potentialCollisionsVoxel, potentialCollisionsBB);
  
-@@ -1715,10 +_,7 @@
+@@ -1698,10 +_,7 @@
          final List<VoxelShape> stepVoxels = new ArrayList<>();
          final List<AABB> stepAABBs = entityAABBs;
  
@@ -201,7 +189,7 @@
  
          for (final float step : calculateStepHeights(collidedYBox, stepVoxels, stepAABBs, (float)stepHeight, (float)collided.y)) {
              final Vec3 stepResult = ca.spottedleaf.moonrise.patches.collisions.CollisionUtil.performCollisions(new Vec3(movement.x, (double)step, movement.z), collidedYBox, stepVoxels, stepAABBs);
-@@ -1731,6 +_,26 @@
+@@ -1714,6 +_,26 @@
          // Paper end - optimise collisions
      }
  
@@ -228,7 +216,7 @@
      private static float[] collectCandidateStepUpHeights(
          final AABB boundingBox, final List<VoxelShape> colliders, final float maxStepHeight, final float stepHeightToSkip
      ) {
-@@ -1787,7 +_,9 @@
+@@ -1770,7 +_,9 @@
              colliders.add(worldBorder.getCollisionShape());
          }
  
@@ -239,7 +227,7 @@
          return colliders.build();
      }
  
-@@ -1839,6 +_,18 @@
+@@ -1822,6 +_,18 @@
  
      private void checkInsideBlocks(final List<Entity.Movement> movements, final InsideBlockEffectApplier.StepBasedCollector effectCollector) {
          if (this.isAffectedByBlocks()) {
@@ -258,7 +246,7 @@
              LongSet visitedBlocks = this.visitedBlocks;
  
              for (Entity.Movement movement : movements) {
-@@ -1893,7 +_,7 @@
+@@ -1876,7 +_,7 @@
                  }
  
                  iterations.set(iteration);
@@ -267,16 +255,16 @@
                  if (state.isAir()) {
                      if (debugEntityBlockIntersections) {
                          this.debugBlockIntersection((ServerLevel)this.level(), blockIntersection.immutable(), false, false);
-@@ -2107,7 +_,7 @@
+@@ -2106,7 +_,7 @@
          if (!this.touchingUnloadedChunk()) {
-             this.checkSupportingBlock(onGround, new Vec3(xa, ya, za));
+             this.checkSupportingBlock(onGround, movement);
              BlockPos pos = this.getOnPosLegacy();
 -            BlockState state = this.level().getBlockState(pos);
 +            BlockState state = this.getVirtualTerrainBlockState(pos); // Papyrus - Entity-scoped virtual terrain
-             this.checkFallDamage(ya, onGround, state, pos);
+             this.updateFallDistanceAndCheckFallDamage(movement.y, onGround, state, pos);
          }
      }
-@@ -2130,7 +_,7 @@
+@@ -2133,7 +_,7 @@
                          GameEvent.HIT_GROUND,
                          this.position,
                          GameEvent.Context.of(
@@ -285,7 +273,7 @@
                          )
                      );
                  } // Paper - Add EntityLandEvent
-@@ -2269,11 +_,11 @@
+@@ -2288,11 +_,11 @@
  
      @Deprecated
      protected BlockState getBlockStateOnLegacy() {
@@ -299,7 +287,7 @@
      }
  
      public boolean canSpawnSprintParticle() {
-@@ -2282,7 +_,7 @@
+@@ -2301,7 +_,7 @@
  
      protected void spawnSprintParticle() {
          BlockPos pos = this.getOnPosLegacy();

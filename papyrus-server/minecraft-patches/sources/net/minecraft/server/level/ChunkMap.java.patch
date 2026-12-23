@@ -6,9 +6,9 @@
 +import ca.spottedleaf.moonrise.common.misc.NearbyPlayers;
 +import ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType;
  import com.google.common.collect.ImmutableList;
- import com.google.common.collect.Lists;
- import com.google.common.collect.Queues;
-@@ -243,7 +_,16 @@
+ import com.google.common.collect.Sets;
+ import com.google.common.collect.ImmutableList.Builder;
+@@ -231,7 +_,16 @@
              return;
          }
  
@@ -26,7 +26,7 @@
          final ca.spottedleaf.moonrise.common.list.ReferenceList<ServerPlayer> inRange =
              this.level.moonrise$getNearbyPlayers().getPlayers(entity.chunkPosition(), ca.spottedleaf.moonrise.common.misc.NearbyPlayers.NearbyMapType.TICK_VIEW_DISTANCE);
          if (inRange == null) {
-@@ -1232,6 +_,7 @@
+@@ -1253,6 +_,7 @@
          public final Set<ServerPlayerConnection> seenBy = new it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet<>(); // Paper - Perf: optimise map impl
  
          // Paper start - optimise entity tracker
@@ -34,7 +34,7 @@
          private long lastChunkUpdate = -1L;
          private ca.spottedleaf.moonrise.common.misc.NearbyPlayers.TrackedChunk lastTrackedChunk;
  
-@@ -1255,18 +_,41 @@
+@@ -1276,18 +_,41 @@
              this.lastChunkUpdate = currChunkUpdate;
              this.lastTrackedChunk = chunk;
  
@@ -81,7 +81,7 @@
                          this.removePlayer(player);
                      }
                  }
-@@ -1297,6 +_,7 @@
+@@ -1318,6 +_,7 @@
  
          @Override
          public final void moonrise$clearPlayers() {
@@ -89,7 +89,7 @@
              this.lastChunkUpdate = -1;
              this.lastTrackedChunk = null;
              if (this.seenBy.isEmpty()) {
-@@ -1397,7 +_,7 @@
+@@ -1418,7 +_,7 @@
                      && ChunkMap.this.isChunkTracked(player, this.entity.chunkPosition().x(), this.entity.chunkPosition().z());
                  // Paper end - Configurable entity tracking range by Y
                  // CraftBukkit start - respect vanish API

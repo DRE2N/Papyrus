@@ -10,7 +10,7 @@
  import it.unimi.dsi.fastutil.objects.Object2IntMap;
  import it.unimi.dsi.fastutil.objects.Object2IntMaps;
  import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-@@ -86,7 +_,11 @@ public final class NaturalSpawner {
+@@ -86,7 +_,11 @@
  
          for (Entity entity : entities) {
              if (!(entity instanceof Mob mob && (mob.isPersistenceRequired() || mob.requiresCustomPersistence()))) {
@@ -23,11 +23,10 @@
                  if (category != MobCategory.MISC) {
                      // Paper start - Only count natural spawns
                      if (!entity.level().paperConfig().entities.spawning.countAllMobsForSpawning &&
-@@ -123,6 +_,20 @@ public final class NaturalSpawner {
- 
+@@ -124,6 +_,20 @@
      public static List<MobCategory> getFilteredSpawningCategories(
          final NaturalSpawner.SpawnState state, final boolean spawnFriendlies, final boolean spawnEnemies, final boolean spawnPersistent, final ServerLevel level // CraftBukkit - add level/spawnFriendlies
-+    ) {
+     ) {
 +        List<MobCategory> categories = getScheduledSpawningCategories(spawnFriendlies, spawnEnemies, spawnPersistent, level);
 +        applyGlobalSpawnCaps(level, state, categories);
 +        return categories;
@@ -41,10 +40,11 @@
 +
 +    public static List<MobCategory> getScheduledSpawningCategories(
 +        final boolean spawnFriendlies, final boolean spawnEnemies, final boolean spawnPersistent, final ServerLevel level
-     ) {
++    ) {
          net.minecraft.world.level.storage.LevelData worlddata = level.getLevelData(); // CraftBukkit - Other mob type spawn tick rate
          List<MobCategory> spawningCategories = new ArrayList<>(SPAWNING_CATEGORIES.length);
-@@ -141,7 +_,7 @@ public final class NaturalSpawner {
+ 
+@@ -141,7 +_,7 @@
                  continue;
              }
  
@@ -53,7 +53,7 @@
                  // CraftBukkit end
                  spawningCategories.add(mobCategory);
              }
-@@ -194,6 +_,12 @@ public final class NaturalSpawner {
+@@ -194,6 +_,12 @@
          profiler.pop();
      }
  
@@ -66,7 +66,7 @@
      // Paper start - Add mobcaps commands
      public static int globalLimitForCategory(final ServerLevel level, final MobCategory category, final int spawnableChunkCount) {
          final int categoryLimit = level.getWorld().getSpawnLimitUnsafe(org.bukkit.craftbukkit.util.CraftSpawnCategory.toBukkit(category));
-@@ -224,9 +_,17 @@ public final class NaturalSpawner {
+@@ -224,9 +_,17 @@
          final Consumer<Entity> trackEntity
      ) {
          // Paper end - Optional per player mob spawns
@@ -86,7 +86,7 @@
          }
      }
  
-@@ -246,17 +_,27 @@ public final class NaturalSpawner {
+@@ -246,17 +_,27 @@
          // Paper start - Optional per player mob spawns
          spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, Integer.MAX_VALUE, null);
      }
@@ -99,9 +99,10 @@
 -        final NaturalSpawner.AfterSpawnCallback spawnCallback,
 -        final int maxSpawns,
 -        final @Nullable Consumer<Entity> trackEntity
-+    public static void spawnCategoryForPosition(MobCategory mobCategory, ServerLevel level, ChunkAccess chunk, BlockPos start, NaturalSpawner.SpawnPredicate extraTest, NaturalSpawner.AfterSpawnCallback spawnCallback, int maxSpawns, @Nullable Consumer<Entity> trackEntity
-     ) {
+-    ) {
 -        // Paper end - Optional per player mob spawns
++    public static void spawnCategoryForPosition(MobCategory mobCategory, ServerLevel level, ChunkAccess chunk, BlockPos start, NaturalSpawner.SpawnPredicate extraTest, NaturalSpawner.AfterSpawnCallback spawnCallback, int maxSpawns, @Nullable Consumer<Entity> trackEntity
++    ) {
 +        spawnCategoryForPosition(mobCategory, level, chunk, start, extraTest, spawnCallback, maxSpawns, trackEntity, false);
 +    }
 +
@@ -124,7 +125,7 @@
          StructureManager structureManager = level.structureManager();
          ChunkGenerator generator = level.getChunkSource().getGenerator();
          int yStart = start.getY();
-@@ -277,12 +_,31 @@ public final class NaturalSpawner {
+@@ -277,12 +_,31 @@
                  for (int ll = 0; ll < max; ll++) {
                      x += level.random.nextInt(6) - level.random.nextInt(6);
                      z += level.random.nextInt(6) - level.random.nextInt(6);
@@ -159,7 +160,7 @@
                          if (level.isLoadedAndInBounds(pos) && isRightDistanceToPlayerAndSpawnPoint(level, chunk, pos, nearestPlayerDistanceSqr)) { // Paper - don't load chunks for mob spawn
                              if (currentSpawnData == null) {
                                  Optional<MobSpawnSettings.SpawnerData> nextSpawnData = getRandomSpawnMobAt(
-@@ -308,24 +_,29 @@ public final class NaturalSpawner {
+@@ -308,24 +_,29 @@
                              }
                              if (doSpawning == PreSpawnStatus.SUCCESS
                              // Paper end - PreCreatureSpawnEvent
@@ -192,7 +193,7 @@
                                          // Paper start - Optional per player mob spawns
                                          if (trackEntity != null) {
                                              trackEntity.accept(mob);
-@@ -458,9 +_,15 @@ public final class NaturalSpawner {
+@@ -458,9 +_,15 @@
      private static WeightedList<MobSpawnSettings.SpawnerData> mobsAt(
          final ServerLevel level, final StructureManager structureManager, final ChunkGenerator generator, final MobCategory mobCategory, final BlockPos pos
      ) {
@@ -211,7 +212,7 @@
      }
  
      public static boolean isInNetherFortressBounds(
-@@ -474,10 +_,26 @@ public final class NaturalSpawner {
+@@ -474,10 +_,26 @@
          }
      }
  
@@ -239,7 +240,7 @@
          int topEmptyY = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) + 1;
          int y = Mth.randomBetweenInclusive(level.random, level.getMinY(), topEmptyY);
          return new BlockPos(x, y, z);
-@@ -664,7 +_,11 @@ public final class NaturalSpawner {
+@@ -664,7 +_,11 @@
              }
  
              this.spawnPotential.addCharge(pos, charge);

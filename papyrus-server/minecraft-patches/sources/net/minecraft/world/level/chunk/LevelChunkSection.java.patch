@@ -26,11 +26,11 @@
          // Paper start - block counting
          // reset, then recalculate
          this.nonEmptyBlockCount = (short)0;
-@@ -269,6 +_,7 @@
+@@ -267,6 +_,7 @@
          this.nonEmptyBlockCount = buffer.readShort();
          this.fluidCount = buffer.readShort();
          this.states.read(buffer);
 +        collisionRevision++;
-         PalettedContainer<Holder<Biome>> biomes = this.biomes.recreate();
-         biomes.read(buffer);
-         this.biomes = biomes;
+         this.readBiomes(buffer);
+     }
+ 

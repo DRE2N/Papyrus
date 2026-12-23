@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/level/ServerChunkCache.java
 +++ b/net/minecraft/server/level/ServerChunkCache.java
-@@ -158,20 +_,23 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -159,20 +_,23 @@
      }
      // Paper end - rewrite chunk system
      // Paper start - chunk tick iteration optimisations
@@ -26,7 +26,7 @@
  
          java.util.Objects.checkFromToIndex(0, size, raw.length);
          for (int i = 0; i < size; ++i) {
-@@ -532,7 +_,56 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -544,7 +_,56 @@
      }
  
      private void tickChunks(final ProfilerFiller profiler) {
@@ -41,7 +41,7 @@
 +        this.lastSpawnState = spawnCookie;
 +        if (!spawningCategories.isEmpty()) {
 +            for (ServerPlayer player : this.level.players()) {
-+                int chunkRange = Math.min(level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance());
++                int chunkRange = Math.min(level.paperConfig().entities.spawning.mobSpawnRange, player.getBukkitEntity().getViewDistance());
 +                chunkRange = Math.min(chunkRange, 8);
 +                player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte) chunkRange);
 +                player.playerNaturallySpawnedEvent.callEvent();
@@ -83,7 +83,7 @@
          int chunkCount = this.distanceManager.getNaturalSpawnChunkCount();
          // Paper start - Optional per player mob spawns
          NaturalSpawner.SpawnState spawnCookie;
-@@ -556,62 +_,19 @@ public class ServerChunkCache extends ChunkSource implements ca.spottedleaf.moon
+@@ -568,62 +_,19 @@
              spawnCookie = NaturalSpawner.createState(chunkCount, this.level, this::getFullChunk, !this.level.paperConfig().entities.spawning.perPlayerMobSpawns ? new LocalMobCapCalculator(this.chunkMap) : null, false);
          }
          // Paper end - Optional per player mob spawns
@@ -94,7 +94,7 @@
 -        if (doMobSpawning && (this.spawnEnemies || this.spawnFriendlies)) { // Paper
 -            // Paper start - PlayerNaturallySpawnCreaturesEvent
 -            for (ServerPlayer player : this.level.players()) {
--                int chunkRange = Math.min(level.spigotConfig.mobSpawnRange, player.getBukkitEntity().getViewDistance());
+-                int chunkRange = Math.min(level.paperConfig().entities.spawning.mobSpawnRange, player.getBukkitEntity().getViewDistance());
 -                chunkRange = Math.min(chunkRange, 8);
 -                player.playerNaturallySpawnedEvent = new com.destroystokyo.paper.event.entity.PlayerNaturallySpawnCreaturesEvent(player.getBukkitEntity(), (byte) chunkRange);
 -                player.playerNaturallySpawnedEvent.callEvent();

@@ -1,6 +1,6 @@
 --- a/net/minecraft/server/players/PlayerList.java
 +++ b/net/minecraft/server/players/PlayerList.java
-@@ -21,6 +_,8 @@
+@@ -22,6 +_,8 @@
  import java.util.UUID;
  import java.util.function.Function;
  import java.util.function.Predicate;

@@ -1,7 +1,7 @@
 --- a/net/minecraft/world/entity/LivingEntity.java
 +++ b/net/minecraft/world/entity/LivingEntity.java
-@@ -7,6 +_,9 @@
- import com.google.common.collect.Maps;
+@@ -5,6 +_,9 @@
+ import com.google.common.collect.ImmutableList;
  import com.mojang.datafixers.util.Pair;
  import com.mojang.logging.LogUtils;
 +import de.erethon.papyrus.CraftPDamageType;
@@ -10,7 +10,7 @@
  import it.unimi.dsi.fastutil.doubles.DoubleDoubleImmutablePair;
  import it.unimi.dsi.fastutil.objects.Object2LongMap;
  import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
-@@ -139,19 +_,19 @@
+@@ -140,19 +_,19 @@
  import net.minecraft.world.phys.shapes.VoxelShape;
  import net.minecraft.world.waypoints.Waypoint;
  import net.minecraft.world.waypoints.WaypointTransmitter;
@@ -34,7 +34,7 @@
  // CraftBukkit end
  
  public abstract class LivingEntity extends Entity implements Attackable, WaypointTransmitter {
-@@ -306,6 +_,11 @@
+@@ -304,6 +_,11 @@
      public int invulnerableDuration = LivingEntity.DAMAGE_COOLDOWN_DURATION; // Paper - configurable invulnerable duration
      // CraftBukkit end
  
@@ -46,7 +46,7 @@
      protected LivingEntity(final EntityType<? extends LivingEntity> type, final Level level) {
          super(type, level);
          this.attributes = new AttributeMap(DefaultAttributes.getSupplier(type));
-@@ -374,14 +_,47 @@
+@@ -372,14 +_,47 @@
              .add(Attributes.EXPLOSION_KNOCKBACK_RESISTANCE)
              .add(Attributes.WATER_MOVEMENT_EFFICIENCY)
              .add(Attributes.MOVEMENT_EFFICIENCY)
@@ -97,7 +97,7 @@
      }
  
      @Override
-@@ -447,9 +_,7 @@
+@@ -441,9 +_,7 @@
              });
          }
  
@@ -108,7 +108,7 @@
  
          super.baseTick();
          ProfilerFiller profiler = Profiler.get();
-@@ -530,11 +_,25 @@
+@@ -524,11 +_,25 @@
          }
  
          this.tickEffects();
@@ -134,7 +134,7 @@
      protected boolean shouldTakeDrowningDamage() {
          return this.getAirSupply() <= -20;
      }
-@@ -1427,8 +_,141 @@
+@@ -1453,8 +_,141 @@
          return this.hurtTime > 0;
      }
  
@@ -277,7 +277,7 @@
          if (this.isInvulnerableTo(level, source)) {
              return false;
          }
-@@ -1562,7 +_,7 @@
+@@ -1590,7 +_,7 @@
          }
  
          return success;
@@ -286,7 +286,7 @@
  
      public void dealDefaultKnockback(final DamageSource source, final float damage, final boolean blocked) {
          double xd = 0.0;
-@@ -3298,8 +_,15 @@
+@@ -3337,8 +_,15 @@
      }
  
      private Vec3 handleRelativeFrictionAndCalculateMovement(final Vec3 input, final float friction) {
@@ -304,7 +304,7 @@
          this.move(MoverType.SELF, this.getDeltaMovement());
          Vec3 movement = this.getDeltaMovement();
          if ((this.horizontalCollision || this.jumping) && (this.onClimbable() || this.wasInPowderSnow && PowderSnowBlock.canEntityWalkOnPowderSnow(this))) {
-@@ -3615,7 +_,13 @@
+@@ -3654,7 +_,13 @@
                          AttributeInstance instance = this.attributes.getInstance(attribute);
                          if (instance != null) {
                              instance.removeModifier(modifier.id());
@@ -319,7 +319,7 @@
                          }
                      });
                      if (this.level() instanceof ServerLevel serverLevel) {
-@@ -4042,7 +_,7 @@
+@@ -4067,7 +_,7 @@
          Vec3 to = new Vec3(target.getX(), eyeHeight, target.getZ());
          // Paper - diff on change - used in CraftLivingEntity#hasLineOfSight(Location) and CraftWorld#lineOfSightExists
          return !(to.distanceToSqr(from) > Mth.square(128.0)) // Paper - Perf: Use distance squared

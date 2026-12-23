@@ -1,21 +1,15 @@
 --- a/src/main/java/org/bukkit/craftbukkit/CraftServer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/CraftServer.java
-@@ -10,12 +_,14 @@
- import com.mojang.brigadier.StringReader;
+@@ -11,6 +_,8 @@
+ import com.mojang.brigadier.arguments.ArgumentType;
  import com.mojang.brigadier.exceptions.CommandSyntaxException;
  import com.mojang.serialization.JsonOps;
 +import de.erethon.papyrus.world.ErethonVoidGenerator;
- import io.papermc.paper.configuration.GlobalConfiguration;
- import io.papermc.paper.configuration.PaperServerConfiguration;
- import io.papermc.paper.configuration.ServerConfiguration;
- import io.papermc.paper.util.MCUtil;
- import io.papermc.paper.world.PaperWorldLoader;
- import io.papermc.paper.world.migration.WorldFolderMigration;
 +import de.erethon.spellbook.api.SpellbookAPI;
- import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
- import java.awt.image.BufferedImage;
- import java.io.ByteArrayOutputStream;
-@@ -389,6 +_,10 @@
+ import io.papermc.paper.adventure.PaperAdventure;
+ import io.papermc.paper.configuration.GlobalConfiguration;
+ import io.papermc.paper.configuration.PaperConfigurations;
+@@ -374,6 +_,10 @@
      }
      // Paper end - Folia reagion threading API
  
@@ -26,8 +20,8 @@
      static {
          ConfigurationSerialization.registerClass(CraftOfflinePlayer.class);
          ConfigurationSerialization.registerClass(CraftPlayerProfile.class);
-@@ -483,6 +_,15 @@
-         this.spark = new io.papermc.paper.SparksFly(this); // Paper - spark
+@@ -454,6 +_,15 @@
+         this.syncCommands();
      }
  
 +    @Override
@@ -42,7 +36,7 @@
      public boolean getCommandBlockOverride(String command) {
          return this.overrideAllCommandBlockCommands || this.commandsConfiguration.getStringList("command-block-overrides").contains(command);
      }
-@@ -1732,6 +_,12 @@
+@@ -1658,6 +_,12 @@
      }
  
      public ChunkGenerator getGenerator(String world) {
@@ -52,6 +46,6 @@
 +            return new ErethonVoidGenerator();
 +        }
 +        // Papyrus end
-         ConfigurationSection section = this.configuration.getConfigurationSection("worlds");
+         final GlobalConfiguration.WorldGenerators generators = GlobalConfiguration.get().worldGenerators.get(world);
          ChunkGenerator result = null;
  

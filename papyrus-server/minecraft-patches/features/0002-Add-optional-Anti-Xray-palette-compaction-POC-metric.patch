@@ -16,20 +16,20 @@ This patch is optional proof-of-concept instrumentation and can be dropped
 without removing the palette compaction implementation.
 
 diff --git a/net/minecraft/commands/Commands.java b/net/minecraft/commands/Commands.java
-index fb816ac65e382eac207afd56185a73c440c6245a..a8988221e31d26c36bfc66b60176b001791077db 100644
+index a326cb16adc2bfccdef7094efdf075ca122fe054..7bfeb99196ca3293a3722e551b0b161b8139f094 100644
 --- a/net/minecraft/commands/Commands.java
 +++ b/net/minecraft/commands/Commands.java
-@@ -268,6 +268,7 @@ public class Commands {
-         WaypointCommand.register(this.dispatcher, context);
-         WeatherCommand.register(this.dispatcher);
-         WorldBorderCommand.register(this.dispatcher);
-+        net.minecraft.network.protocol.game.ChunkPacketPaletteMetrics.register(this.dispatcher); // Paper - Compact Anti-Xray packet palettes - POC toggle
+@@ -253,6 +253,7 @@ public class Commands {
+         WaypointCommand.register(dispatcher);
+         WeatherCommand.register(dispatcher);
+         WorldBorderCommand.register(dispatcher);
++        net.minecraft.network.protocol.game.ChunkPacketPaletteMetrics.register(dispatcher); // Paper - Compact Anti-Xray packet palettes - POC toggle
          if (JvmProfiler.INSTANCE.isAvailable()) {
-             JfrCommand.register(this.dispatcher);
+             JfrCommand.register(dispatcher);
          }
 diff --git a/net/minecraft/network/protocol/game/ChunkPacketPaletteMetrics.java b/net/minecraft/network/protocol/game/ChunkPacketPaletteMetrics.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..58f4646d10e7de0f5dc329b288a9d42d2e50aff0
+index 0000000000000000000000000000000000000000..7d9326673a5f18e194588281d3ffbe2a988213e3
 --- /dev/null
 +++ b/net/minecraft/network/protocol/game/ChunkPacketPaletteMetrics.java
 @@ -0,0 +1,178 @@
@@ -62,7 +62,7 @@ index 0000000000000000000000000000000000000000..58f4646d10e7de0f5dc329b288a9d42d
 +
 +    public static void register(final CommandDispatcher<CommandSourceStack> dispatcher) {
 +        dispatcher.register(Commands.literal("palettecompaction")
-+            .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
++            .requires(Commands.hasPermission(net.minecraft.commands.CommandPermissionLevels.LEVEL_ADMINS))
 +            .executes(context -> status(context.getSource()))
 +            .then(Commands.literal("on").executes(context -> setEnabled(context.getSource(), true)))
 +            .then(Commands.literal("off").executes(context -> setEnabled(context.getSource(), false)))
@@ -212,7 +212,7 @@ index 0000000000000000000000000000000000000000..58f4646d10e7de0f5dc329b288a9d42d
 +    }
 +}
 diff --git a/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java b/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
-index c57bbd553e2675457a9c0ac868a2be0c812b2cad..60a6b08858f1bb8a6aaa4aa01b77c11a1b8405b3 100644
+index d917a990a3ac77f66cb36fc9fc71d9974502dbef..b1ef0620f7b0c4ab8dac3395ee3e9f2078e96910 100644
 --- a/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
 +++ b/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
 @@ -52,9 +52,17 @@ public class ClientboundLevelChunkPacketData {
@@ -279,10 +279,10 @@ index 2e011a5f648ae5407217ad308dd66235368cd7f8..402ccdd53f24d32f91244d5972d16af4
          // Papyrus end - Compact Anti-Xray packet palettes
          // Paper start - Anti-Xray - Modify blocks
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index 5049194656a65cc4a4ccff725238e0cce46509d6..ef366e07b4bb031d45aca85c35b2e272c18e6345 100644
+index e071798a8e6d913534717ec90490dab7d0bbdfbe..d26757431cdf217a868b87021443030aee2dfbe6 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1600,6 +1600,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
+@@ -1610,6 +1610,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
          this.tickCount++;
          this.tickRateManager.tick();
          this.tickChildren(haveTime);

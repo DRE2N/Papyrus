@@ -1,0 +1,11 @@
+--- a/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
++++ b/net/minecraft/network/protocol/game/ClientboundCommandsPacket.java
+@@ -168,7 +_,7 @@
+                 break;
+             case ArgumentCommandNode<? extends S, ?> arg:
+                 String id = arg.getName();
+-                SerializableArgument<?> type = SerializableArgument.unwrapOrThrow(arg.getType());
++                SerializableArgument<?> type = SerializableArgument.unwrapOrThrow(io.papermc.paper.command.brigadier.argument.SerializableArgumentMapper.serializableOrThrow(arg.getType())); // Papyrus - plugins can add raw Brigadier arguments in AsyncPlayerSendCommandsEvent
+                 flags |= TYPE_ARGUMENT;
+                 SuggestionProvider<? extends S> customSuggestions = arg.getCustomSuggestions();
+                 if (customSuggestions != null) {

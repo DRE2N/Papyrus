@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
 +++ b/net/minecraft/world/level/pathfinder/WalkNodeEvaluator.java
-@@ -36,13 +_,15 @@
+@@ -33,13 +_,15 @@
  
      @Override
      public void prepare(final PathNavigationRegion level, final Mob entity) {
@@ -18,7 +18,7 @@
          this.pathTypesByPosCacheByMob.clear();
          this.collisionCache.clear();
          super.done();
-@@ -51,19 +_,20 @@
+@@ -48,19 +_,20 @@
      @Override
      public Node getStart() {
          BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
@@ -46,7 +46,7 @@
  
                  while (reusablePos.getY() > this.currentContext.level().getMinY()) {
                      startY = reusablePos.getY();
-@@ -75,16 +_,16 @@
+@@ -72,16 +_,16 @@
                  }
              }
          } else {
@@ -67,7 +67,7 @@
              if (this.canStartAt(reusablePos.set(mobBB.minX, startY, mobBB.minZ))
                  || this.canStartAt(reusablePos.set(mobBB.minX, startY, mobBB.maxZ))
                  || this.canStartAt(reusablePos.set(mobBB.maxX, startY, mobBB.minZ))
-@@ -99,13 +_,13 @@
+@@ -96,13 +_,13 @@
      protected Node getStartNode(final BlockPos pos) {
          Node node = this.getNode(pos);
          node.type = this.getCachedPathType(node.x, node.y, node.z);
@@ -83,18 +83,18 @@
      }
  
      @Override
-@@ -119,8 +_,8 @@
+@@ -116,8 +_,8 @@
          int jumpSize = 0;
          PathType blockPathTypeAbove = this.getCachedPathType(pos.x, pos.y + 1, pos.z);
          PathType blockPathTypeCurrent = this.getCachedPathType(pos.x, pos.y, pos.z);
--        if (this.mob.getPathfindingMalus(blockPathTypeAbove) >= 0.0F && blockPathTypeCurrent != PathType.STICKY_HONEY) {
+-        if (this.mob.getPathfindingMalus(blockPathTypeAbove) >= 0.0F && blockPathTypeCurrent != PathType.STICKY) {
 -            jumpSize = Mth.floor(Math.max(1.0F, this.mob.maxUpStep()));
-+        if (this.mobContext.getPathfindingMalus(blockPathTypeAbove) >= 0.0F && blockPathTypeCurrent != PathType.STICKY_HONEY) {
++        if (this.mobContext.getPathfindingMalus(blockPathTypeAbove) >= 0.0F && blockPathTypeCurrent != PathType.STICKY) {
 +            jumpSize = Mth.floor(Math.max(1.0F, this.mobContext.maxUpStep()));
          }
  
          double posHeight = this.getFloorLevel(new BlockPos(pos.x, pos.y, pos.z));
-@@ -166,8 +_,8 @@
+@@ -163,8 +_,8 @@
          }
  
          if (ew.type != PathType.WALKABLE_DOOR && ns.type != PathType.WALKABLE_DOOR) {
@@ -105,7 +105,7 @@
                  return (ns.y < pos.y || ns.costMalus >= 0.0F || canPassBetweenPosts) && (ew.y < pos.y || ew.costMalus >= 0.0F || canPassBetweenPosts);
              } else {
                  return false;
-@@ -186,9 +_,9 @@
+@@ -183,9 +_,9 @@
      }
  
      private boolean canReachWithoutCollision(final Node posTo) {
@@ -117,7 +117,7 @@
          );
          int steps = Mth.ceil(delta.length() / bb.getSize());
          delta = delta.scale(1.0F / steps);
-@@ -237,7 +_,7 @@
+@@ -234,7 +_,7 @@
          }
  
          PathType pathType = this.getCachedPathType(x, y, z);
@@ -126,7 +126,7 @@
          if (pathCost >= 0.0F) {
              best = this.getNodeAndUpdateCostToMax(x, y, z, pathType, pathCost);
          }
-@@ -269,7 +_,7 @@
+@@ -266,7 +_,7 @@
      }
  
      private double getMobJumpHeight() {
@@ -135,7 +135,7 @@
      }
  
      private Node getNodeAndUpdateCostToMax(final int x, final int y, final int z, final PathType pathType, final float cost) {
-@@ -309,7 +_,7 @@
+@@ -306,7 +_,7 @@
              return null;
          }
  
@@ -144,7 +144,7 @@
              return nodeAbove;
          }
  
-@@ -319,13 +_,13 @@
+@@ -316,13 +_,13 @@
  
          double centerX = x - travelDirection.getStepX() + 0.5;
          double centerZ = z - travelDirection.getStepZ() + 0.5;
@@ -160,7 +160,7 @@
              centerZ + halfWidth
          );
          return this.hasCollisions(grow) ? null : nodeAbove;
-@@ -334,13 +_,13 @@
+@@ -331,13 +_,13 @@
      private @Nullable Node tryFindFirstNonWaterBelow(final int x, int y, final int z, @Nullable Node best) {
          y--;
  
@@ -176,7 +176,7 @@
              y--;
          }
  
-@@ -348,13 +_,13 @@
+@@ -345,13 +_,13 @@
      }
  
      private Node tryFindFirstGroundNodeBelow(final int x, final int y, final int z) {
@@ -193,7 +193,7 @@
              if (pathType != PathType.OPEN) {
                  if (pathCost >= 0.0F) {
                      return this.getNodeAndUpdateCostToMax(x, currentY, z, pathType, pathCost);
-@@ -368,15 +_,20 @@
+@@ -365,15 +_,20 @@
      }
  
      private boolean hasCollisions(final AABB aabb) {
@@ -216,7 +216,7 @@
          Set<PathType> blockTypes = this.getPathTypeWithinMobBB(context, x, y, z);
          if (blockTypes.size() == 1) {
              return blockTypes.iterator().next();
-@@ -417,6 +_,7 @@
+@@ -414,6 +_,7 @@
                  : highestMalusPathTypeWithinBB;
          }
      }
@@ -224,7 +224,7 @@
  
      public Set<PathType> getPathTypeWithinMobBB(final PathfindingContext context, final int x, final int y, final int z) {
          EnumSet<PathType> blockTypes = EnumSet.noneOf(PathType.class);
-@@ -428,7 +_,7 @@
+@@ -425,7 +_,7 @@
                      int yy = dy + y;
                      int zz = dz + z;
                      PathType blockType = this.getPathType(context, xx, yy, zz);
@@ -233,7 +233,7 @@
                      boolean canPassDoors = this.canPassDoors();
                      if (blockType == PathType.DOOR_WOOD_CLOSED && this.canOpenDoors() && canPassDoors) {
                          blockType = PathType.WALKABLE_DOOR;
-@@ -511,13 +_,18 @@
+@@ -508,13 +_,18 @@
          return blockPathType;
      }
  
@@ -251,10 +251,10 @@
 +    // Papyrus start - Classify immutable section snapshots without a live level
 +    public static PathType getPathTypeFromState(final BlockState blockState) {
          Block block = blockState.getBlock();
-         if (blockState.isAir()) {
-             return PathType.OPEN;
-@@ -584,4 +_,5 @@
-             return PathType.DAMAGE_CAUTIOUS;
+ 
+         for (PathType pathType : PathType.values()) {
+@@ -550,4 +_,5 @@
+             return PathType.FENCE;
          }
      }
 +    // Papyrus end - Classify immutable section snapshots without a live level

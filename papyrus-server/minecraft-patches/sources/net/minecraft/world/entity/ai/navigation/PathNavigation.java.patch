@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/entity/ai/navigation/PathNavigation.java
 +++ b/net/minecraft/world/entity/ai/navigation/PathNavigation.java
-@@ -20,10 +_,13 @@ import net.minecraft.world.level.ClipContext;
+@@ -20,10 +_,13 @@
  import net.minecraft.world.level.Level;
  import net.minecraft.world.level.PathNavigationRegion;
  import net.minecraft.world.level.block.state.BlockState;
@@ -14,7 +14,7 @@
  import net.minecraft.world.level.pathfinder.PathType;
  import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
  import net.minecraft.world.phys.HitResult;
-@@ -37,6 +_,7 @@ public abstract class PathNavigation {
+@@ -37,6 +_,7 @@
      protected final Mob mob;
      protected final Level level;
      protected @Nullable Path path;
@@ -22,7 +22,7 @@
      protected double speedModifier;
      protected int tick;
      protected int lastStuckCheck;
-@@ -102,10 +_,16 @@ public abstract class PathNavigation {
+@@ -102,10 +_,16 @@
          if (this.level.getGameTime() - this.timeLastRecompute <= 20L || !this.canUpdatePath()) {
              this.hasDelayedRecomputation = true;
          } else if (this.targetPos != null) {
@@ -41,7 +41,7 @@
          }
      }
  
-@@ -167,7 +_,11 @@ public abstract class PathNavigation {
+@@ -167,7 +_,11 @@
              return null;
          }
  
@@ -54,7 +54,7 @@
              return this.path;
          }
  
-@@ -189,10 +_,48 @@ public abstract class PathNavigation {
+@@ -189,10 +_,48 @@
          }
          // Paper end - EntityPathfindEvent
          ProfilerFiller profiler = Profiler.get();
@@ -104,7 +104,7 @@
          Path path = this.pathFinder.findPath(region, this.mob, targets, maxPathLength, reachRange, this.maxVisitedNodesMultiplier);
          profiler.pop();
          if (path != null && path.getTarget() != null) {
-@@ -204,17 +_,25 @@ public abstract class PathNavigation {
+@@ -204,17 +_,25 @@
          return path;
      }
  
@@ -132,7 +132,7 @@
      }
  
      public boolean moveTo(final Entity target, final double speedModifier) {
-@@ -243,10 +_,25 @@ public abstract class PathNavigation {
+@@ -243,10 +_,25 @@
  
      public boolean moveTo(final @Nullable Path newPath, final double speedModifier) {
          if (newPath == null) {
@@ -156,10 +156,10 @@
 +        // Papyrus end - Keep goals active while a worker calculates their path
 +
 +        this.cancelPendingPath();
-         if (!newPath.sameAs(this.path)) {
+         boolean pathChanged = !newPath.sameAs(this.path);
+         if (pathChanged) {
              this.path = newPath;
-         }
-@@ -268,16 +_,18 @@ public abstract class PathNavigation {
+@@ -270,16 +_,18 @@
      }
  
      public @Nullable Path getPath() {
@@ -181,7 +181,7 @@
              if (this.canUpdatePath()) {
                  this.followThePath();
              } else if (this.path != null && !this.path.isDone()) {
-@@ -288,16 +_,50 @@ public abstract class PathNavigation {
+@@ -290,16 +_,51 @@
                  }
              }
  
@@ -211,7 +211,8 @@
 +
 +        this.path = processed;
 +        this.targetPos = processed.getTarget();
-+        this.resetStuckTimeout();
++        this.resetTimeout();
++        this.resetStuckCheck();
 +        if (!this.moveTo(processed, this.speedModifier)) {
 +            this.path = null;
 +        }
@@ -234,8 +235,8 @@
      }
  
      protected void followThePath() {
-@@ -393,8 +_,12 @@ public abstract class PathNavigation {
-         this.isStuck = false;
+@@ -408,8 +_,12 @@
+         }
      }
  
 +    private boolean hasUsablePath() {
@@ -248,7 +249,7 @@
      }
  
      public boolean isInProgress() {
-@@ -402,7 +_,9 @@ public abstract class PathNavigation {
+@@ -417,7 +_,9 @@
      }
  
      public void stop() {
@@ -258,7 +259,7 @@
      }
  
      protected abstract Vec3 getTempMobPos();
-@@ -414,7 +_,7 @@ public abstract class PathNavigation {
+@@ -429,7 +_,7 @@
              for (int i = 0; i < this.path.getNodeCount(); i++) {
                  Node node = this.path.getNode(i);
                  Node nextNode = i + 1 < this.path.getNodeCount() ? this.path.getNode(i + 1) : null;
@@ -267,7 +268,7 @@
                  if (state.is(BlockTags.CAULDRONS)) {
                      this.path.replaceNode(i, node.cloneAndMove(node.x, node.y + 1, node.z));
                      if (nextNode != null && node.y >= nextNode.y) {
-@@ -435,15 +_,15 @@ public abstract class PathNavigation {
+@@ -450,15 +_,15 @@
  
      protected static boolean isClearForMovementBetween(final Mob mob, final Vec3 startPos, final Vec3 stopPos, final boolean blockedByFluids) {
          Vec3 to = new Vec3(stopPos.x, stopPos.y + mob.getBbHeight() * 0.5, stopPos.z);

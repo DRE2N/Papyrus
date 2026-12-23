@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftPlayer.java
-@@ -227,6 +_,8 @@
+@@ -226,6 +_,8 @@
  import org.jspecify.annotations.NonNull;
  import org.jspecify.annotations.Nullable;
  
@@ -9,7 +9,7 @@
  @DelegateDeserialization(CraftOfflinePlayer.class)
  public class CraftPlayer extends CraftHumanEntity implements Player, PluginMessageBridgeImpl {
      private static final org.slf4j.Logger LOGGER = LogUtils.getClassLogger();
-@@ -1351,6 +_,10 @@
+@@ -1354,6 +_,10 @@
  
      @Override
      public void saveData() {
@@ -20,7 +20,7 @@
          this.server.getHandle().playerIo.save(this.getHandle());
      }
  
-@@ -1858,6 +_,52 @@
+@@ -1861,6 +_,52 @@
          }
      }
  
@@ -73,7 +73,7 @@
      private boolean addInvertedVisibility(@Nullable Plugin plugin, org.bukkit.entity.Entity entity) {
          Set<WeakReference<Plugin>> invertedPlugins = this.invertedVisibilityEntities.get(entity.getUniqueId());
          if (invertedPlugins != null) {
-@@ -1868,6 +_,7 @@
+@@ -1871,6 +_,7 @@
          }
          invertedPlugins = new HashSet<>();
          invertedPlugins.add(CraftPlayer.getPluginWeakReference(plugin));
@@ -81,7 +81,7 @@
          this.invertedVisibilityEntities.put(entity.getUniqueId(), invertedPlugins);
  
          return true;
-@@ -1904,7 +_,7 @@
+@@ -1907,7 +_,7 @@
              return;
          }
  
@@ -90,7 +90,7 @@
              this.untrackAndHideEntity(entity);
          }
      }
-@@ -1949,7 +_,7 @@
+@@ -1952,7 +_,7 @@
          if (!invertedPlugins.isEmpty()) {
              return false; // Some other plugins still want the entity inverted
          }
@@ -99,7 +99,7 @@
  
          return true;
      }
-@@ -2020,7 +_,7 @@
+@@ -2023,7 +_,7 @@
              return;
          }
  
@@ -108,7 +108,7 @@
              this.trackAndShowEntity(entity);
          }
      }
-@@ -2054,7 +_,7 @@
+@@ -2057,7 +_,7 @@
      // Paper end
  
      public void onEntityRemove(Entity entity) {

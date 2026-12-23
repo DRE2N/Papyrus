@@ -62,8 +62,8 @@
 +            mob.onGround(),
 +            mob.isInWater(),
 +            mob.isDescending(),
-+            mob.canStandOnFluid(Fluids.WATER.getSource(false)),
-+            mob.canStandOnFluid(Fluids.LAVA.getSource(false)),
++            mob.canStandOnFluid(Fluids.WATER.getSource()),
++            mob.canStandOnFluid(Fluids.LAVA.getSource()),
 +            PowderSnowBlock.canEntityWalkOnPowderSnow(mob),
 +            mob.getMainHandItem().copy(),
 +            malus
@@ -130,7 +130,7 @@
 +
 +        @Override
 +        public boolean canStandOnFluid(final FluidState fluidStateAbove, final FluidState fluid) {
-+            return this.snapshot.canStandOnFluid(fluid) && !fluidStateAbove.getType().isSame(fluid.getType());
++            return this.snapshot.canStandOnFluid(fluid) && !fluidStateAbove.is(fluid.getType());
 +        }
 +
 +        @Override

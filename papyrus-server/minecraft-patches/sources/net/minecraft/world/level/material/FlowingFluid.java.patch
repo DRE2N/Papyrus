@@ -1,6 +1,6 @@
 --- a/net/minecraft/world/level/material/FlowingFluid.java
 +++ b/net/minecraft/world/level/material/FlowingFluid.java
-@@ -156,7 +_,8 @@ public abstract class FlowingFluid extends Fluid {
+@@ -155,7 +_,8 @@
              BlockPos belowPos = pos.below();
              BlockState belowState = level.getBlockState(belowPos);
              FluidState belowFluid = belowState.getFluidState();
@@ -8,9 +8,9 @@
 +            if (level.allowsTerrainSimulation(belowPos)
 +                && this.canMaybePassThrough(level, pos, state, Direction.DOWN, belowPos, belowState, belowFluid)) {
                  FluidState newBelowFluid = this.getNewLiquid(level, belowPos, belowState);
-                 Fluid newBelowFluidType = newBelowFluid.getType();
-                 if (belowFluid.canBeReplacedWith(level, belowPos, newBelowFluidType, Direction.DOWN)
-@@ -198,6 +_,9 @@ public abstract class FlowingFluid extends Fluid {
+                 if (belowFluid.canBeReplacedWith(level, belowPos, newBelowFluid, Direction.DOWN)
+                     && canHoldSpecificFluid(level, belowPos, belowState, newBelowFluid)) {
+@@ -196,6 +_,9 @@
                  Direction spread = entry.getKey();
                  FluidState newNeighborFluid = entry.getValue();
                  BlockPos neighborPos = pos.relative(spread);

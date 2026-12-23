@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/help/SimpleHelpMap.java
 +++ b/src/main/java/org/bukkit/craftbukkit/help/SimpleHelpMap.java
-@@ -12,6 +12,7 @@
+@@ -12,6 +_,7 @@
  import java.util.Set;
  import java.util.TreeMap;
  import java.util.TreeSet;
@@ -8,7 +8,7 @@
  import org.bukkit.command.Command;
  import org.bukkit.command.CommandExecutor;
  import org.bukkit.command.MultipleCommandAlias;
-@@ -129,6 +130,9 @@
+@@ -129,6 +_,9 @@
                  continue;
              }
  
@@ -18,14 +18,14 @@
              // Register a topic
              for (Class c : this.topicFactoryMap.keySet()) {
                  if (c.isAssignableFrom(command.getClass())) {
-@@ -142,6 +146,10 @@
+@@ -141,6 +_,10 @@
+                     if (t != null) this.addTopic(t);
                      continue outer;
                  }
-             }
++            }
 +            } catch (RuntimeException exception) {
 +                this.server.getLogger().log(Level.WARNING, "Skipping help topic for command " + command.getName(), exception);
 +                continue;
-+            }
+             }
              this.addTopic(new GenericCommandHelpTopic(command));
          }
- 

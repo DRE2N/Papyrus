@@ -1,6 +1,6 @@
 --- a/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
 +++ b/src/main/java/org/bukkit/craftbukkit/entity/CraftEntity.java
-@@ -109,10 +_,10 @@
+@@ -109,9 +_,9 @@
          .resolving(net.kyori.adventure.permission.PermissionChecker.POINTER, entity1 -> entity1::permissionValue)
          .build();
  
@@ -12,8 +12,7 @@
      private EntityDamageEvent lastDamageEvent;
      private final Map<Key, Predicate<org.bukkit.entity.Entity>> additionalAlliedRules = new HashMap<>();
      private final CraftPersistentDataContainer persistentDataContainer = new CraftPersistentDataContainer(CraftEntity.DATA_TYPE_REGISTRY);
-     // Paper start - Folia shedulers
-@@ -113,6 +_,12 @@
+@@ -124,6 +_,12 @@
          return this.apiScheduler;
      };
      // Paper end - Folia schedulers

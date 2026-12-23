@@ -25,7 +25,7 @@
      public static final int NO_UPDATE_INTERVAL = Integer.MAX_VALUE;
      private final EntityType.EntityFactory<T> factory;
      private final MobCategory category;
-@@ -392,7 +_,21 @@
+@@ -399,7 +_,21 @@
      public static Optional<Entity> create(final ValueInput input, final Level level, final EntitySpawnRequest request, final boolean generation) {
          // Paper end - Don't fire sync event during generation
          return Util.ifElse(
@@ -48,7 +48,7 @@
              // Paper start - Don't fire sync event during generation
              entity -> {
                  if (generation) entity.generation = true; // Paper - Don't fire sync event during generation
-@@ -572,6 +_,18 @@
+@@ -579,6 +_,18 @@
      public boolean onlyOpCanSetNbt() {
          return EntityTypes.OP_ONLY_CUSTOM_DATA.contains(this);
      }

@@ -79,7 +79,7 @@
      @Override
      public final ca.spottedleaf.moonrise.common.list.ReferenceList<LevelChunk> moonrise$getEntityTickingChunks() {
          return this.entityTickingChunks;
-@@ -915,6 +_,7 @@
+@@ -914,6 +_,7 @@
                          }
                      }
                  );
@@ -87,7 +87,7 @@
              if (this.paperConfig().unsupportedSettings.ticking.blockEntities) { // Paper - option to disable ticking
              profiler.popPush("blockEntities");
              this.tickBlockEntities();
-@@ -1028,7 +_,7 @@
+@@ -1029,7 +_,7 @@
          ProfilerFiller profiler = Profiler.get();
          profiler.push("iceandsnow");
  
@@ -96,7 +96,7 @@
          for (int i = 0; i < tickSpeed; i++) {
              if (simpleRandom.nextInt(48) == 0) { // Paper - optimise random ticking
                  this.tickPrecipitation(this.getBlockRandomPos(minX, 0, minZ, 15));
-@@ -1038,7 +_,12 @@
+@@ -1039,7 +_,12 @@
  
          profiler.popPush("tickBlocks");
          if (tickSpeed > 0) {
@@ -110,7 +110,7 @@
          }
  
          profiler.pop();
-@@ -1356,10 +_,18 @@
+@@ -1357,10 +_,18 @@
      }
  
      private void tickFluid(final BlockPos pos, final Fluid type) {
@@ -130,7 +130,7 @@
          }
          // Paper start - rewrite chunk system
          if ((++this.tickedBlocksOrFluids & 7L) != 0L) {
-@@ -1370,9 +_,17 @@
+@@ -1371,9 +_,17 @@
      }
  
      private void tickBlock(final BlockPos pos, final Block type) {
@@ -149,7 +149,7 @@
          }
          // Paper start - rewrite chunk system
          if ((++this.tickedBlocksOrFluids & 7L) != 0L) {
-@@ -1410,6 +_,7 @@
+@@ -1411,6 +_,7 @@
          if (isActive) { // Paper - EAR 2
          entity.tick();
          entity.postTick(); // CraftBukkit
@@ -157,7 +157,7 @@
          } else {entity.inactiveTick();} // Paper - EAR 2
          profiler.pop();
  
-@@ -1437,6 +_,7 @@
+@@ -1438,6 +_,7 @@
              if (isActive) {
              entity.rideTick();
              entity.postTick(); // CraftBukkit
@@ -165,7 +165,7 @@
              } else {
                  entity.setDeltaMovement(Vec3.ZERO);
                  entity.inactiveTick();
-@@ -1864,6 +_,7 @@
+@@ -1865,6 +_,7 @@
  
          this.getChunkSource().blockChanged(pos);
          this.pathTypesByPosCache.invalidate(pos);
@@ -173,10 +173,11 @@
          if (this.paperConfig().misc.updatePathfindingOnBlockUpdate) { // Paper - option to disable pathfinding updates
          VoxelShape oldShape = old.getCollisionShape(this, pos);
          VoxelShape newShape = current.getCollisionShape(this, pos);
-@@ -2909,6 +_,97 @@
+@@ -2880,6 +_,97 @@
+     public PathTypeCache getPathTypeCache() {
          return this.pathTypesByPosCache;
      }
- 
++
 +    // Papyrus start - Share immutable navigation sections
 +    public net.minecraft.world.level.PathNavigationRegion.NavigationSection getPathNavigationSection(
 +        final ChunkAccess chunk,
@@ -267,7 +268,6 @@
 +    ) {
 +    }
 +    // Papyrus end - Share immutable navigation sections
-+
+ 
      public void waitForEntities(final ChunkPos centerChunk, final int radius) {
          List<ChunkPos> chunks = ChunkPos.rangeClosed(centerChunk, radius).toList();
-         this.chunkSource.mainThreadProcessor.managedBlock(() -> { // Paper - rewrite chunk system

@@ -1,8 +1,8 @@
 --- a/net/minecraft/server/level/ServerEntity.java
 +++ b/net/minecraft/server/level/ServerEntity.java
-@@ -109,7 +_,19 @@
+@@ -105,7 +_,19 @@
+         this.trackedDataValues = entity.getEntityData().getNonDefaultValues();
      }
-     // Paper end - fix desync when a player is added to the tracker
  
 +    private boolean dormantMob;
 +
@@ -20,7 +20,7 @@
          // Paper start - optimise collisions
          if (((ca.spottedleaf.moonrise.patches.chunk_system.entity.ChunkSystemEntity)this.entity).moonrise$isHardColliding()) {
              this.teleportDelay = 9999;
-@@ -362,6 +_,23 @@
+@@ -425,6 +_,23 @@
              // CraftBukkit end
          }
  
@@ -34,13 +34,13 @@
 +            this.lastSentXRot = Mth.packDegrees(this.entity.getXRot());
 +            this.lastSentYHeadRot = Mth.packDegrees(this.entity.getYHeadRot());
 +            this.wasOnGround = this.entity.onGround();
-+            this.wasRiding = this.entity.isPassenger();
-+            this.teleportDelay = 0;
 +            this.lastPassengers = this.entity.getPassengers();
 +            this.trackedDataValues = this.entity.getEntityData().getNonDefaultValues();
-+            this.forceStateResync = true;
++            // Send the full position on the next tick.
++            this.wasRiding = true;
++            this.entity.needsSync = true;
 +            this.dormantMob = false;
 +        }
-         Packet<ClientGamePacketListener> packet = this.entity.getAddEntityPacket(this);
-         broadcast.accept(packet);
-         if (this.trackedDataValues != null) {
+         // Paper start - Sync entity tracker on teleport - passengers are never sent a position, so spawn them where they are
+         if (this.entity.isPassenger()) {
+             this.positionCodec.setBase(this.entity.trackingPosition());

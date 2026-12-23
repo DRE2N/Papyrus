@@ -1,18 +1,17 @@
 --- a/net/minecraft/world/entity/Mob.java
 +++ b/net/minecraft/world/entity/Mob.java
-@@ -217,19 +_,17 @@
+@@ -220,19 +_,17 @@
      }
  
      // Paper start
 -    private int inactiveTickDisableCounter;
--
 +    public de.erethon.papyrus.world.MobMovementWorkers.Mailbox movementMailbox;
 +
 +    public final void prepareParallelMovement(ServerLevel level) {
 +        if (movementMailbox == null) movementMailbox = new de.erethon.papyrus.world.MobMovementWorkers.Mailbox();
 +        level.movementWorkers.prepare(level, this, movementMailbox);
 +    }
-+
+ 
      @Override
      public void inactiveTick() {
          super.inactiveTick();
@@ -28,7 +27,7 @@
      }
      // Paper end
  
-@@ -1605,26 +_,36 @@
+@@ -1636,26 +_,36 @@
  
      @Override
      public boolean doHurtTarget(final ServerLevel level, final Entity target) {
