@@ -4,7 +4,7 @@
  public class LevelTicks<T> implements LevelTickAccess<T> {
      private static final Comparator<LevelChunkTicks<?>> CONTAINER_DRAIN_ORDER = (o1, o2) -> ScheduledTick.INTRA_TICK_DRAIN_ORDER.compare(o1.peek(), o2.peek());
      private final LongPredicate tickCheck;
-+    private final LongPredicate scheduleCheck;
++    private final java.util.function.Predicate<ScheduledTick<T>> scheduleCheck;
      private final Long2ObjectMap<LevelChunkTicks<T>> allContainers = new Long2ObjectOpenHashMap<>();
      private final Long2LongMap nextTickForContainer = Util.make(new Long2LongOpenHashMap(), m -> m.defaultReturnValue(Long.MAX_VALUE));
      private final Queue<LevelChunkTicks<T>> containersToTick = new PriorityQueue<>(CONTAINER_DRAIN_ORDER);
@@ -12,10 +12,10 @@
      };
  
      public LevelTicks(final LongPredicate tickCheck) {
-+        this(tickCheck, chunk -> true);
++        this(tickCheck, tick -> true);
 +    }
 +
-+    public LevelTicks(final LongPredicate tickCheck, final LongPredicate scheduleCheck) {
++    public LevelTicks(final LongPredicate tickCheck, final java.util.function.Predicate<ScheduledTick<T>> scheduleCheck) {
          this.tickCheck = tickCheck;
 +        this.scheduleCheck = scheduleCheck;
      }
@@ -25,7 +25,7 @@
      @Override
      public void schedule(final ScheduledTick<T> tick) {
          long chunkKey = ChunkPos.pack(tick.pos());
-+        if (!this.scheduleCheck.test(chunkKey)) {
++        if (!this.scheduleCheck.test(tick)) {
 +            return;
 +        }
          LevelChunkTicks<T> tickContainer = this.allContainers.get(chunkKey);

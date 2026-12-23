@@ -6,8 +6,8 @@
      private final PortalForcer portalForcer;
 -    private final LevelTicks<Block> blockTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded);
 -    private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded);
-+    private final LevelTicks<Block> blockTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded, this::allowsTerrainSimulation);
-+    private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded, this::allowsTerrainSimulation);
++    private final LevelTicks<Block> blockTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded, tick -> this.allowsTerrainSimulation(tick.pos()) || isMechanism(tick.type()));
++    private final LevelTicks<Fluid> fluidTicks = new LevelTicks<>(this::isPositionTickingWithEntitiesLoaded, tick -> this.allowsTerrainSimulation(tick.pos()));
 +    private it.unimi.dsi.fastutil.longs.@Nullable LongSet terrainSimulationChunks;
 +    private ca.spottedleaf.moonrise.common.list.ReferenceList<LevelChunk> terrainTickingChunks =
 +        new ca.spottedleaf.moonrise.common.list.ReferenceList<>(EMPTY_LEVEL_CHUNKS);
@@ -26,7 +26,7 @@
      private final Set<Mob> navigatingMobs = new ObjectOpenHashSet<>();
      private volatile boolean isUpdatingNavigations;
      protected final Raids raids;
-@@ -510,6 +_,52 @@
+@@ -510,6 +_,73 @@
          return this.tickingChunks;
      }
  
@@ -50,6 +50,27 @@
 +
 +    public boolean allowsTerrainSimulation(final long chunkKey) {
 +        return this.terrainSimulationChunks == null || this.terrainSimulationChunks.contains(chunkKey);
++    }
++
++    /**
++     * Blocks that rely on a scheduled tick to reset after someone used them, plus the redstone
++     * signals they send. Without it, a barrel in a protected chunk would stay open forever.
++     */
++    private static boolean isMechanism(final Block block) {
++        return block instanceof net.minecraft.world.level.block.BarrelBlock
++            || block instanceof net.minecraft.world.level.block.ChestBlock
++            || block instanceof net.minecraft.world.level.block.EnderChestBlock
++            || block instanceof net.minecraft.world.level.block.ButtonBlock
++            || block instanceof net.minecraft.world.level.block.BasePressurePlateBlock
++            || block instanceof net.minecraft.world.level.block.TripWireBlock
++            || block instanceof net.minecraft.world.level.block.TripWireHookBlock
++            || block instanceof net.minecraft.world.level.block.LecternBlock
++            || block instanceof net.minecraft.world.level.block.TargetBlock
++            || block instanceof net.minecraft.world.level.block.BigDripleafBlock
++            || block instanceof net.minecraft.world.level.block.DetectorRailBlock
++            || block instanceof net.minecraft.world.level.block.DiodeBlock
++            || block instanceof net.minecraft.world.level.block.RedstoneTorchBlock
++            || block instanceof net.minecraft.world.level.block.RedstoneLampBlock;
 +    }
 +
 +    public boolean allowsAmbientBlockChange(final BlockPos pos) {
@@ -130,21 +151,26 @@
          }
          // Paper start - rewrite chunk system
          if ((++this.tickedBlocksOrFluids & 7L) != 0L) {
-@@ -1371,9 +_,17 @@
+@@ -1371,9 +_,22 @@
      }
  
      private void tickBlock(final BlockPos pos, final Block type) {
-+        if (!this.allowsTerrainSimulation(pos)) {
++        boolean mechanism = isMechanism(type);
++        if (!mechanism && !this.allowsTerrainSimulation(pos)) {
 +            return;
 +        }
          BlockState state = this.getBlockState(pos);
          if (state.is(type)) {
 -            state.tick(this, pos, this.random);
-+            ++this.ambientTerrainTickDepth;
-+            try {
++            if (mechanism) {
 +                state.tick(this, pos, this.random);
-+            } finally {
-+                --this.ambientTerrainTickDepth;
++            } else {
++                ++this.ambientTerrainTickDepth;
++                try {
++                    state.tick(this, pos, this.random);
++                } finally {
++                    --this.ambientTerrainTickDepth;
++                }
 +            }
          }
          // Paper start - rewrite chunk system
