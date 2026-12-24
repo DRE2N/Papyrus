@@ -1,0 +1,16 @@
+--- a/net/minecraft/world/entity/decoration/ArmorStand.java
++++ b/net/minecraft/world/entity/decoration/ArmorStand.java
+@@ -324,6 +_,13 @@
+         return true;
+     }
+ 
++    // Papyrus start - armor stands break and drop as in vanilla, whatever the type of the damage
++    @Override
++    public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage, final de.erethon.papyrus.CraftPDamageType damageType) {
++        return this.hurtServer(level, source, damage);
++    }
++    // Papyrus end
++
+     @Override
+     public boolean hurtServer(final ServerLevel level, final DamageSource source, final float damage) {
+         if (this.isRemoved()) {

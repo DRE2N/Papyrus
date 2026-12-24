@@ -172,8 +172,9 @@
                                  }
  
 -                                mob.snapTo(xx, yStart, zz, level.random.nextFloat() * 360.0F, 0.0F);
+-                                if (isValidPositionForMob(level, mob, nearestPlayerDistanceSqr)) {
 +                                mob.snapTo(xx, y, zz, level.random.nextFloat() * 360.0F, 0.0F);
-                                 if (isValidPositionForMob(level, mob, nearestPlayerDistanceSqr)) {
++                                if (isValidPositionForMob(level, mob, nearestPlayerDistanceSqr, replacesMonster(mobCategory, mob.getType()))) { // Papyrus
                                      groupData = mob.finalizeSpawn(
                                          level, level.getCurrentDifficultyAt(mob.blockPosition()), EntitySpawnReason.NATURAL, groupData
                                      );
@@ -193,6 +194,39 @@
                                          // Paper start - Optional per player mob spawns
                                          if (trackEntity != null) {
                                              trackEntity.accept(mob);
+@@ -401,7 +_,9 @@
+             && type.canSummon()
+             && canSpawnMobAt(level, structureManager, generator, mobCategory, currentSpawnData, pos)
+             && SpawnPlacements.isSpawnPositionOk(type, level, pos)
+-            && SpawnPlacements.checkSpawnRules(type, level, EntitySpawnReason.NATURAL, pos, level.random)
++            && (replacesMonster(mobCategory, type) // Papyrus - general rules for creatures in place of monsters
++            ? Mob.checkMobSpawnRules((EntityType<? extends Mob>) type, level, EntitySpawnReason.NATURAL, pos, level.random)
++            : SpawnPlacements.checkSpawnRules(type, level, EntitySpawnReason.NATURAL, pos, level.random))
+             && level.noCollision(type.getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5));
+         return success ? PreSpawnStatus.SUCCESS : PreSpawnStatus.FAIL; // Paper - PreCreatureSpawnEvent
+     }
+@@ -421,12 +_,19 @@
+         return null;
+     }
+ 
+-    private static boolean isValidPositionForMob(final ServerLevel level, final Mob mob, final double nearestPlayerDistanceSqr) {
++    // Papyrus start - general rules for creatures in place of monsters
++    /** Creatures in a monster spawn list stand in for custom monsters, so they don't need their grass and daylight. */
++    private static boolean replacesMonster(final MobCategory spawnCategory, final EntityType<?> type) {
++        return spawnCategory == MobCategory.MONSTER && type.getCategory() != MobCategory.MONSTER;
++    }
++
++    private static boolean isValidPositionForMob(final ServerLevel level, final Mob mob, final double nearestPlayerDistanceSqr, final boolean replacesMonster) {
++    // Papyrus end
+         return (
+                 !(nearestPlayerDistanceSqr > mob.getType().getCategory().getDespawnDistance() * mob.getType().getCategory().getDespawnDistance())
+                     || !mob.removeWhenFarAway(nearestPlayerDistanceSqr)
+             )
+-            && mob.checkSpawnRules(level, EntitySpawnReason.NATURAL)
++            && (replacesMonster || mob.checkSpawnRules(level, EntitySpawnReason.NATURAL)) // Papyrus
+             && mob.checkSpawnObstruction(level);
+     }
+ 
 @@ -458,9 +_,15 @@
      private static WeightedList<MobSpawnSettings.SpawnerData> mobsAt(
          final ServerLevel level, final StructureManager structureManager, final ChunkGenerator generator, final MobCategory mobCategory, final BlockPos pos
