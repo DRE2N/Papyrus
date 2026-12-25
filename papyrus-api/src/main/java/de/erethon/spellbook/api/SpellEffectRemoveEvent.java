@@ -6,19 +6,21 @@ import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
-enum RemovalReason {
-    EXPIRED,
-    CLEANSED
-}
 public class SpellEffectRemoveEvent extends Event implements Cancellable {
+
+    public enum Reason {
+        EXPIRED,
+        /** Cleansed, used up by a skill or taken away by a plugin. */
+        REMOVED
+    }
 
     private final SpellCaster target;
     private final SpellEffect effect;
     private final EffectData data;
-    private final RemovalReason reason;
+    private final Reason reason;
     private boolean cancelled = false;
 
-    public SpellEffectRemoveEvent(SpellCaster target, SpellEffect activeSpell, EffectData data, RemovalReason removalReason) {
+    public SpellEffectRemoveEvent(SpellCaster target, SpellEffect activeSpell, EffectData data, Reason removalReason) {
         this.target = target;
         this.effect = activeSpell;
         this.data = data;
@@ -37,7 +39,7 @@ public class SpellEffectRemoveEvent extends Event implements Cancellable {
         return data;
     }
 
-    public RemovalReason getReason() {
+    public Reason getReason() {
         return reason;
     }
 

@@ -1,5 +1,7 @@
 package de.erethon.spellbook.api;
 
+import de.erethon.papyrus.telemetry.CastOutcome;
+import de.erethon.papyrus.telemetry.Telemetry;
 import org.bukkit.Bukkit;
 import org.bukkit.Server;
 import org.bukkit.plugin.PluginManager;
@@ -113,11 +115,23 @@ public class SpellQueue {
             try {
                 SpellCastEvent event = new SpellCastEvent(spell.getCaster(), spell, spell.getData());
                 pluginManager.callEvent(event);
-                if (event.isCancelled() || !canCastSpell(spell)) {
+                if (event.isCancelled()) {
+                    Telemetry.cast(spell.getCaster(), spell.getData(), null, CastOutcome.CANCELLED);
+                    continue;
+                }
+                if (!canCastSpell(spell)) {
+                    Telemetry.cast(spell.getCaster(), spell.getData(), null, CastOutcome.PREVENTED);
                     continue;
                 }
                 try {
+                    Telemetry.takeCastProblem();
                     spell.ready();
+                    CastOutcome problem = Telemetry.takeCastProblem();
+                    if (spell.failed) {
+                        Telemetry.cast(spell.getCaster(), spell.getData(), null, problem == null ? CastOutcome.REQUIREMENT : problem);
+                    } else {
+                        Telemetry.cast(spell.getCaster(), spell.getData(), spell.getUuid(), CastOutcome.CAST);
+                    }
                 } catch (Exception exception) {
                     server.getLogger().log(Level.SEVERE, "An error occurred while readying " + spell.getId() + " for " + spell.getCaster().getName() + ": " + exception.getMessage());
                     exception.printStackTrace();

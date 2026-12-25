@@ -134,7 +134,25 @@
      protected boolean shouldTakeDrowningDamage() {
          return this.getAirSupply() <= -20;
      }
-@@ -1453,8 +_,154 @@
+@@ -1372,6 +_,7 @@
+ 
+             if (!event.isCancelled()) {
+                 this.setHealth((float) (this.getHealth() + event.getAmount()));
++                de.erethon.papyrus.combat.CombatDiagnostics.healed(this, regainReason, event.getAmount(), health); // Papyrus
+             }
+             // CraftBukkit end
+         }
+@@ -1391,7 +_,9 @@
+             final EntityRegainHealthEvent event = new EntityRegainHealthEvent(this.getBukkitEntity(), heal, regainReason, isFastRegen);
+             if (valid) event.callEvent();
+             if (!event.isCancelled()) {
++            final float healthBefore = this.getHealth(); // Papyrus
+             this.setHealth(Math.min(this.getHealth() + (float) event.getAmount(), this.getMaxHealth()));
++            de.erethon.papyrus.combat.CombatDiagnostics.healed(this, regainReason, event.getAmount(), healthBefore); // Papyrus
+             }
+             // Paper end - EntityRegainHealthEvent
+         }
+@@ -1453,8 +_,155 @@
          return this.hurtTime > 0;
      }
  
@@ -142,7 +160,7 @@
 +
 +    public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount, CraftPDamageType damageType) {
 +        if (isInvulnerable() || isRemoved() || dead || getHealth() <= 0F || isInvulnerableTo((ServerLevel) level, damageSource) || level().isClientSide()) {
-+            de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "invulnerable_or_dead", damageSource, amount);
++            de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.INVULNERABLE, damageSource, null, amount);
 +            return false;
 +        }
 +        Entity attacker = damageSource.getEntity();
@@ -160,7 +178,7 @@
 +        boolean basicContact = attacker instanceof LivingEntity
 +                && combatSource.type() == de.erethon.papyrus.combat.CombatSource.Type.BASIC_ATTACK;
 +        if (basicContact && this.damageCooldownTime > 0) {
-+            de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "hurt_immunity", damageSource, amount);
++            de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.HURT_IMMUNITY, damageSource, combatSource, amount);
 +            return false;
 +        }
 +        // Fire, lava, cacti etc. hit every tick. GENERIC is what plugins use for custom damage, so it is left alone.
@@ -170,7 +188,7 @@
 +                && !damageSource.is(DamageTypeTags.BYPASSES_COOLDOWN)) {
 +            amount = this.environmentalDamageCooldown.accept(level.getGameTime(), amount);
 +            if (amount <= 0) {
-+                de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "environment_cooldown", damageSource, amount);
++                de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.HURT_IMMUNITY, damageSource, combatSource, amount);
 +                return false;
 +            }
 +        }
@@ -179,6 +197,7 @@
 +        double resistance = getAttributeValue(damageType.resistance);
 +        double penetration = 0;
 +        boolean critical = damageSource.isCritical();
++        de.erethon.papyrus.combat.CombatDamageBreakdown landed = null;
 +        if (attacker != null) {
 +            if (attacker instanceof LivingEntity living) {
 +                penetration = living.getAttributeValue(damageType.penetration);
@@ -225,7 +244,7 @@
 +            EntityDamageByEntityEvent event = new EntityDamageByEntityEvent(attacker.getBukkitEntity(), getBukkitEntity(), EntityDamageEvent.DamageCause.ENTITY_ATTACK, new CraftDamageSource(damageSource), finalDmg, damageType.apiType, critical, combatSource, breakdown);
 +            Bukkit.getServer().getPluginManager().callEvent(event);
 +            if (event.isCancelled()) {
-+                de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "event_cancelled", damageSource, amount);
++                de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.CANCELLED, damageSource, combatSource, amount);
 +                return false;
 +            }
 +            // TODO: Doesn't work for now.
@@ -237,7 +256,7 @@
 +
 +            finalDmg = event.getDamage();
 +            if (!Double.isFinite(finalDmg) || finalDmg <= 0) {
-+                de.erethon.papyrus.combat.CombatDiagnostics.rejected(getId(), "zero_or_invalid_damage", damageSource, amount);
++                de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.ABSORBED, damageSource, combatSource, amount);
 +                return false; // Do not deal knockback or mark as last hurt if no damage was dealt
 +            }
 +
@@ -264,9 +283,7 @@
 +            if (this instanceof ServerPlayer player && player.isRealPlayer) {
 +                indicateDamage(x, z);
 +            }
-+            de.erethon.papyrus.combat.CombatDiagnostics.hit(getId(), attacker.getId(), damageSource,
-+                    combatSource, damageType.name(), breakdown.withFinalDamage(finalDmg), getHealth(),
-+                    combatSource.type() == de.erethon.papyrus.combat.CombatSource.Type.BASIC_ATTACK);
++            landed = breakdown.withFinalDamage(finalDmg);
 +        }
 +        markHurt();
 +        if (basicContact) this.damageCooldownTime = (int) getAttribute(Attributes.COMBAT_HURTINVULNERABILITY).getValue();
@@ -274,7 +291,9 @@
 +        level().broadcastDamageEvent(this, damageSource); // hurt animation
 +        float dmg = (float) Math.max(finalDmg, 0);
 +        combatTracker.recordDamage(damageSource, getHealth());
-+        setHealth(getHealth() - dmg);
++        final float healthBefore = getHealth();
++        setHealth(healthBefore - dmg);
++        de.erethon.papyrus.combat.CombatDiagnostics.hit(this, damageSource, combatSource, damageType.apiType, landed, finalDmg, healthBefore);
 +        if (getHealth() <= 0.0f) {
 +            die(damageSource);
 +        }

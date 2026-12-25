@@ -1,39 +1,72 @@
 package de.erethon.papyrus.combat;
 
+import de.erethon.papyrus.PDamageType;
+import de.erethon.papyrus.telemetry.CombatHeal;
+import de.erethon.papyrus.telemetry.CombatHit;
+import de.erethon.papyrus.telemetry.RejectedHit;
+import de.erethon.papyrus.telemetry.Telemetry;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import org.bukkit.event.entity.EntityRegainHealthEvent;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Optional, low overhead trace for tuning the live Papyrus damage pipeline. */
+/** Reports what the damage pipeline did, to {@link Telemetry} and as an optional trace in the log. */
 public final class CombatDiagnostics {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CombatDiagnostics.class);
-    private static final boolean ENABLED = Boolean.getBoolean("papyrus.traceCombat");
+    private static final boolean TRACE = Boolean.getBoolean("papyrus.traceCombat");
 
     private CombatDiagnostics() {
     }
 
-    public static void rejected(int targetId, String reason, Object damageSource, double requestedDamage) {
-        if (!ENABLED) {
+    /** @param source null if it has not been looked up yet */
+    public static void rejected(LivingEntity target, RejectedHit.Reason reason, DamageSource damageSource, @Nullable CombatSource source, double requested) {
+        // Fire and the like are rejected nearly every tick, which is of no interest.
+        boolean record = Telemetry.isActive() && damageSource.getEntity() != null;
+        if (!TRACE && !record) {
             return;
         }
-        CombatSource source = CombatContext.capture();
-        LOGGER.info("combat rejected target={} reason={} source={} ability={} requested={}",
-                targetId, reason, damageSource, source == null ? "unknown" : source.attributionId(), requestedDamage);
+        CombatSource known = source == null ? CombatContext.capture() : source;
+        if (known == null) {
+            known = CombatSource.basicAttack();
+        }
+        if (record) {
+            Telemetry.rejected(new RejectedHit(target.getBukkitEntity(), damageSource.getEntity().getBukkitEntity(), known, reason, requested));
+        }
+        if (TRACE) {
+            LOGGER.info("combat rejected target={} reason={} source={} ability={} requested={}",
+                    target.getId(), reason, damageSource, known.attributionId(), requested);
+        }
     }
 
-    public static void hit(int targetId, int attackerId, Object damageSource, CombatSource source,
-                           String element, CombatDamageBreakdown breakdown, double healthBefore,
-                           boolean contactKnockback) {
-        if (!ENABLED) {
+    /** @param breakdown null for damage without an attacker */
+    public static void hit(LivingEntity target, DamageSource damageSource, CombatSource source, PDamageType type,
+                           @Nullable CombatDamageBreakdown breakdown, double dealt, float healthBefore) {
+        double healthAfter = Math.max(0, target.getHealth());
+        double applied = Math.max(0, healthBefore - healthAfter);
+        if (Telemetry.isActive()) {
+            Telemetry.hit(new CombatHit(target.getBukkitEntity(),
+                    damageSource.getEntity() == null ? null : damageSource.getEntity().getBukkitEntity(), source,
+                    damageSource.typeHolder().getRegisteredName(), type, breakdown, dealt, applied, healthAfter));
+        }
+        if (TRACE && breakdown != null) {
+            LOGGER.info("combat hit target={} attacker={} source={} ability={} element={} requested={} afterCrit={} "
+                            + "resistance={} penetration={} afterResistance={} afterModifiers={} final={} applied={} critical={}",
+                    target.getId(), damageSource.getEntity().getId(), damageSource, source.attributionId(), type,
+                    breakdown.requestedDamage(), breakdown.damageAfterCritical(), breakdown.resistance(),
+                    breakdown.penetration(), breakdown.damageAfterResistance(), breakdown.damageAfterModifiers(),
+                    breakdown.finalDamage(), applied, breakdown.critical());
+        }
+    }
+
+    public static void healed(LivingEntity target, EntityRegainHealthEvent.RegainReason reason, double amount, float healthBefore) {
+        if (!Telemetry.isActive()) {
             return;
         }
-        LOGGER.info("combat hit target={} attacker={} source={} ability={} element={} requested={} afterCrit={} "
-                        + "resistance={} penetration={} afterResistance={} afterModifiers={} final={} applied={} "
-                        + "critical={} contactKnockback={}",
-                targetId, attackerId, damageSource, source.attributionId(), element,
-                breakdown.requestedDamage(), breakdown.damageAfterCritical(), breakdown.resistance(),
-                breakdown.penetration(), breakdown.damageAfterResistance(), breakdown.damageAfterModifiers(),
-                breakdown.finalDamage(), Math.min(healthBefore, Math.max(0, breakdown.finalDamage())),
-                breakdown.critical(), contactKnockback);
+        // Only skills and plugins heal with this reason. Finding out which one is too slow for natural healing.
+        CombatSource source = reason == EntityRegainHealthEvent.RegainReason.CUSTOM ? CombatContext.capture() : CombatContext.current();
+        Telemetry.heal(new CombatHeal(target.getBukkitEntity(), source, reason.name(), amount, Math.max(0, target.getHealth() - healthBefore)));
     }
 }

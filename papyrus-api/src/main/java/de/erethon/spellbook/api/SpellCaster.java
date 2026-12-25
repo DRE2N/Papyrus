@@ -75,7 +75,7 @@ public interface SpellCaster {
                 continue;
             }
             if (effect.shouldRemove()) {
-                SpellEffectRemoveEvent event = new SpellEffectRemoveEvent(effect.caster, effect, effect.data, RemovalReason.EXPIRED);
+                SpellEffectRemoveEvent event = new SpellEffectRemoveEvent(this, effect, effect.data, SpellEffectRemoveEvent.Reason.EXPIRED);
                 event.callEvent();
                 if (event.isCancelled()) {
                     return;
@@ -207,7 +207,7 @@ public interface SpellCaster {
     default void removeEffect(EffectData effect) {
         for (SpellEffect itr : new ArrayList<>(getEffects())) {
             if (itr.data == effect) {
-                SpellEffectRemoveEvent event = new SpellEffectRemoveEvent(this, itr, effect, RemovalReason.CLEANSED);
+                SpellEffectRemoveEvent event = new SpellEffectRemoveEvent(this, itr, effect, SpellEffectRemoveEvent.Reason.REMOVED);
                 event.callEvent();
                 if (event.isCancelled()) {
                     continue;

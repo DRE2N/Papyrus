@@ -29,6 +29,10 @@ server with `-Dpapyrus.traceCombat=true` to log accepted and rejected hits,
 including immunity, cancellation, critical result, mitigation and whether
 contact knockback was attempted. The flag is off by default.
 
+`Telemetry` in the API reports casts, hits, rejected hits and heals to one
+`TelemetrySink`. A plugin installs the sink; without one nothing is collected.
+The sink runs on the main thread and must only queue what it receives.
+
 ## Hurt cooldown
 
 Accepted basic contact hits from living attackers set the target's

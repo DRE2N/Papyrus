@@ -3,15 +3,25 @@ package de.erethon.papyrus.combat;
 import de.erethon.spellbook.api.SpellEffect;
 import de.erethon.spellbook.api.SpellTrait;
 import de.erethon.spellbook.api.SpellbookSpell;
+import org.bukkit.entity.Entity;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * Identifies the gameplay system that caused one damage instance.
+ *
+ * @param castId   the {@link SpellbookSpell#getUuid() id} of the cast it belongs to, if known
+ * @param casterId who used the skill, effect or trait, also if a summoned creature hits with it
  */
-public record CombatSource(Type type, String id, String displayName, @Nullable CombatSource parent) {
+public record CombatSource(Type type, String id, String displayName, @Nullable CombatSource parent,
+                           @Nullable UUID castId, @Nullable UUID casterId) {
+
+    public CombatSource(Type type, String id, String displayName, @Nullable CombatSource parent) {
+        this(type, id, displayName, parent, null, null);
+    }
 
     public CombatSource(Type type, String id, String displayName) {
         this(type, id, displayName, null);
@@ -24,15 +34,18 @@ public record CombatSource(Type type, String id, String displayName, @Nullable C
     }
 
     public static CombatSource spell(SpellbookSpell spell) {
-        return new CombatSource(Type.SPELL, spell.getId(), humanize(spell.getClass()));
+        return new CombatSource(Type.SPELL, spell.getId(), humanize(spell.getClass()), null, spell.getUuid(), id(spell.getCaster()));
     }
 
     public static CombatSource effect(SpellEffect effect) {
-        return new CombatSource(Type.EFFECT, effect.data.getId(), humanize(effect.getClass()), effect.getOriginSource());
+        return new CombatSource(Type.EFFECT, effect.data.getId(), humanize(effect.getClass()), effect.getOriginSource(), null, id(effect.getCaster()));
     }
 
     public static CombatSource trait(SpellTrait trait) {
-        return new CombatSource(Type.TRAIT, trait.getData().getId(), humanize(trait.getClass()));
+        // A trait has no parent, because its damage counts as its own. It still belongs to the cast that triggered it.
+        CombatSource trigger = CombatContext.current();
+        return new CombatSource(Type.TRAIT, trait.getData().getId(), humanize(trait.getClass()), null,
+                trigger == null ? null : trigger.causingCast(), id(trait.getCaster()));
     }
 
     public static CombatSource inferred(Type type, Class<?> sourceClass) {
@@ -51,6 +64,20 @@ public record CombatSource(Type type, String id, String displayName, @Nullable C
             }
         }
         return null;
+    }
+
+    /** The cast behind this or whatever caused it, or null if that is not known. */
+    public @Nullable UUID causingCast() {
+        for (CombatSource source = this; source != null; source = source.parent) {
+            if (source.castId != null) {
+                return source.castId;
+            }
+        }
+        return null;
+    }
+
+    private static @Nullable UUID id(@Nullable Entity entity) {
+        return entity == null ? null : entity.getUniqueId();
     }
 
     public String attributionId() {
