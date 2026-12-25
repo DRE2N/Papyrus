@@ -1,14 +1,10 @@
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
-@@ -1647,6 +_,11 @@
+@@ -1647,6 +_,7 @@
          // Paper start - Server Tick Events
          long endTime = System.nanoTime();
          long remaining = this.nextTickTimeNanos - endTime;
-+        // Papyrus start - Tick spells
-+        if (remaining > 0) {
-+            server.getSpellbookAPI().getQueue().run();
-+        }
-+        // Papyrus end
++        server.getSpellbookAPI().getQueue().run(); // Papyrus - Tick spells. The queue does less by itself when ticks are slow.
          new com.destroystokyo.paper.event.server.ServerTickEndEvent(this.tickCount, ((double)(endTime - this.currentTickStart) / 1000000D), remaining).callEvent();
          // Paper end - Server Tick Events
          this.server.spark.tickEnd(((double)(endTime - this.currentTickStart) / 1000000D)); // Paper - spark

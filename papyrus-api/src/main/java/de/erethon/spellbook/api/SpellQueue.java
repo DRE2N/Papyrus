@@ -13,17 +13,19 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 public class SpellQueue {
 
     SpellbookAPI spellbookAPI;
     private final List<SpellbookSpell> queue = new ArrayList<>();
-    private final List<SpellbookSpell> activeSpells = new ArrayList<>();
+    private final Set<SpellbookSpell> activeSpells = new LinkedHashSet<>();
 
     private final PluginManager pluginManager = Bukkit.getServer().getPluginManager();
 
@@ -33,6 +35,16 @@ public class SpellQueue {
     private int currentSpells;
 
     private final Server server;
+
+    private static final long OVERFLOW_WARNING_INTERVAL = TimeUnit.SECONDS.toNanos(5);
+    private long lastOverflowWarning = System.nanoTime() - OVERFLOW_WARNING_INTERVAL;
+
+    /** How many spells may run in a tick while the average tick takes longer than the threshold. */
+    private record Limits(double threshold, int activeSpells, int newSpells) {}
+
+    private static final List<Limits> DEFAULT_LIMITS = List.of(new Limits(50, 8, 2), new Limits(40, 16, 4),
+            new Limits(30, 32, 8), new Limits(20, 64, 16), new Limits(Double.NEGATIVE_INFINITY, 128, 64));
+    private List<Limits> limits = DEFAULT_LIMITS; // From the highest threshold down, the last one always applies
 
     // configuration
     private YamlConfiguration config;
@@ -65,12 +77,14 @@ public class SpellQueue {
             e.printStackTrace();
             config = null;
         }
+        limits = readLimits();
     }
 
     public void reloadConfig() {
         if (configFile == null) configFile = new File("spellbook.yml");
         try {
             config = YamlConfiguration.loadConfiguration(configFile);
+            limits = readLimits();
             spellbookAPI.getServer().getLogger().info("Reloaded spellbook.yml");
         } catch (Exception e) {
             spellbookAPI.getServer().getLogger().log(Level.WARNING, "Failed to reload spellbook.yml: " + e.getMessage());
@@ -81,11 +95,15 @@ public class SpellQueue {
         currentSpells = 0;
         currentActiveSpells = 0;
         updateMaxSpellsPerTick();
-        List<SpellbookSpell> activeSpellsToTick = new ArrayList<>(activeSpells);
+        List<SpellbookSpell> activeSpellsToTick = List.copyOf(activeSpells);
         for (SpellbookSpell spell : activeSpellsToTick) {
             currentActiveSpells++;
             if (currentActiveSpells >= maxActiveSpellsPerTick) {
-                spellbookAPI.getServer().getLogger().warning("Active spell queue overflow! " + activeSpells.size() + "/" + maxActiveSpellsPerTick + " | Tick time: " + server.getAverageTickTime());
+                warnOverflow("Active spell queue overflow! " + activeSpells.size() + "/" + maxActiveSpellsPerTick);
+                // Those that had their turn go to the back, so the rest comes first in the next tick
+                for (SpellbookSpell ticked : activeSpellsToTick.subList(0, currentActiveSpells - 1)) {
+                    if (activeSpells.remove(ticked)) activeSpells.add(ticked);
+                }
                 break;
             }
             if (!activeSpells.contains(spell)) {
@@ -109,7 +127,7 @@ public class SpellQueue {
         while (!queue.isEmpty() && currentSpells < spellsToProcess) {
             currentSpells++;
             if (currentSpells >= maxSpellsPerTick) {
-                spellbookAPI.getServer().getLogger().warning("New spell queue overflow! " + queue.size() + "/" + maxSpellsPerTick + " | Tick time: " + server.getAverageTickTime());
+                warnOverflow("New spell queue overflow! " + queue.size() + "/" + maxSpellsPerTick);
                 break;
             }
             SpellbookSpell spell = queue.remove(0);
@@ -146,58 +164,43 @@ public class SpellQueue {
         }
     }
 
+    private void warnOverflow(String message) {
+        long now = System.nanoTime();
+        if (now - lastOverflowWarning < OVERFLOW_WARNING_INTERVAL) return;
+        lastOverflowWarning = now;
+        server.getLogger().warning(message + " | Tick time: " + server.getAverageTickTime());
+    }
+
     private void updateMaxSpellsPerTick() {
         double tickTime = server.getAverageTickTime();
-
-        // Try to read thresholds from config (mspt.thresholds as list of maps)
-        try {
-            if (config != null) {
-                List<Map<String, Object>> thresholds = (List<Map<String, Object>>) (List) config.getMapList("mspt.thresholds");
-                if (thresholds != null && !thresholds.isEmpty()) {
-                    // sort descending by threshold value
-                    Collections.sort(thresholds, new Comparator<Map<String, Object>>() {
-                        @Override
-                        public int compare(Map<String, Object> o1, Map<String, Object> o2) {
-                            double t1 = toDouble(o1.get("threshold"));
-                            double t2 = toDouble(o2.get("threshold"));
-                            return Double.compare(t2, t1);
-                        }
-                    });
-                    for (Map<String, Object> entry : thresholds) {
-                        double thr = toDouble(entry.get("threshold"));
-                        if (tickTime > thr) {
-                            maxActiveSpellsPerTick = toInt(entry.get("maxActiveSpellsPerTick"), fallbackActiveForThreshold(thr));
-                            maxSpellsPerTick = toInt(entry.get("maxSpellsPerTick"), fallbackNewForThreshold(thr));
-                            return;
-                        }
-                    }
-                    // no threshold matched -> use default
-                    maxActiveSpellsPerTick = config.getInt("mspt.default.maxActiveSpellsPerTick", 128);
-                    maxSpellsPerTick = config.getInt("mspt.default.maxSpellsPerTick", 64);
-                    return;
-                }
+        for (Limits limit : limits) {
+            if (tickTime > limit.threshold()) {
+                maxActiveSpellsPerTick = limit.activeSpells();
+                maxSpellsPerTick = limit.newSpells();
+                return;
             }
-        } catch (Exception e) {
-            spellbookAPI.getServer().getLogger().log(Level.WARNING, "Invalid spellbook.yml thresholds - falling back to defaults: " + e.getMessage());
         }
+    }
 
-        // fallback to hard-coded defaults if config missing or invalid
-        if (tickTime > 50.0) {
-            maxActiveSpellsPerTick = 8;
-            maxSpellsPerTick = 2;
-        } else if (tickTime > 40.0) {
-            maxActiveSpellsPerTick = 16;
-            maxSpellsPerTick = 4;
-        } else if (tickTime > 30.0) {
-            maxActiveSpellsPerTick = 32;
-            maxSpellsPerTick = 8;
-        } else if (tickTime > 20.0) {
-            maxActiveSpellsPerTick = 64;
-            maxSpellsPerTick = 16;
-        } else {
-            maxActiveSpellsPerTick = 128;
-            maxSpellsPerTick = 64;
+    /** Reads the mspt section. Without any valid thresholds in it, the defaults apply. */
+    private List<Limits> readLimits() {
+        List<Limits> read = new ArrayList<>();
+        if (config != null) {
+            for (Map<?, ?> entry : config.getMapList("mspt.thresholds")) {
+                double threshold = toDouble(entry.get("threshold"));
+                if (Double.isNaN(threshold)) {
+                    server.getLogger().warning("Ignoring an entry without a valid threshold in spellbook.yml");
+                    continue;
+                }
+                read.add(new Limits(threshold, toInt(entry.get("maxActiveSpellsPerTick"), fallbackActiveForThreshold(threshold)),
+                        toInt(entry.get("maxSpellsPerTick"), fallbackNewForThreshold(threshold))));
+            }
         }
+        if (read.isEmpty()) return DEFAULT_LIMITS;
+        read.sort(Comparator.comparingDouble(Limits::threshold).reversed());
+        read.add(new Limits(Double.NEGATIVE_INFINITY, config.getInt("mspt.default.maxActiveSpellsPerTick", 128),
+                config.getInt("mspt.default.maxSpellsPerTick", 64)));
+        return List.copyOf(read);
     }
 
     private static double toDouble(Object o) {
