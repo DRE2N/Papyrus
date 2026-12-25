@@ -94,6 +94,7 @@ public class SpellQueue {
             try {
                 if (spell.shouldRemove()) {
                     activeSpells.remove(spell);
+                    spell.getCaster().removeActiveSpell(spell); // Instant and rejected spells never tick, so they don't do this themselves
                 } else if (canTickSpell(spell)){
                     spell.tick();
                 }

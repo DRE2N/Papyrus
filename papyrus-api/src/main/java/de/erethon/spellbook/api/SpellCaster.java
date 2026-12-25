@@ -216,7 +216,9 @@ public interface SpellCaster {
                     continue;
                 }
                 getEffects().remove(itr);
-                onEffectRemove(itr);
+                try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.effect(itr))) {
+                    itr.onRemove();
+                }
             }
         }
     }
