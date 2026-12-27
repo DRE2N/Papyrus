@@ -108,7 +108,7 @@
  
          super.baseTick();
          ProfilerFiller profiler = Profiler.get();
-@@ -524,11 +_,25 @@
+@@ -524,11 +_,31 @@
          }
  
          this.tickEffects();
@@ -119,11 +119,17 @@
      }
  
 +    // Papyrus start
++    private double energyRegenRest;
++
 +    private void spellbookTick() {
 +        if (tickCount % 20 == 0) {
 +            double energyRegen = getAttribute(Attributes.STAT_ENERGY_REGEN).getValue();
 +            double healthRegen = getAttribute(Attributes.STAT_HEALTH_REGEN).getValue();
-+            getBukkitEntity().addEnergy((int) energyRegen);
++            // Energy is a whole number, so fractions are kept until they add up
++            energyRegenRest += energyRegen;
++            int gained = (int) (energyRegenRest + 1.0E-6);
++            energyRegenRest -= gained;
++            getBukkitEntity().addEnergy(gained);
 +            heal((float) healthRegen);
 +        }
 +        getBukkitEntity().tick();
