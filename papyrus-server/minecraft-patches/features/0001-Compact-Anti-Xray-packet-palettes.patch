@@ -146,7 +146,7 @@ index 0000000000000000000000000000000000000000..8d983820373cef4d73f3fc0636039638
 +    }
 +}
 diff --git a/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java b/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
-index 06f0088b4bdbd86c5942d523889386a81764a240..c57bbd553e2675457a9c0ac868a2be0c812b2cad 100644
+index a7eddce16fa0984db0ac98ef17b856ee2bfae7dc..d917a990a3ac77f66cb36fc9fc71d9974502dbef 100644
 --- a/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
 +++ b/net/minecraft/network/protocol/game/ClientboundLevelChunkPacketData.java
 @@ -39,7 +39,7 @@ public class ClientboundLevelChunkPacketData {

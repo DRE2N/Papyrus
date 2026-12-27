@@ -3,30 +3,7 @@ import org.gradle.api.tasks.testing.logging.TestLogEvent
 
 plugins {
     java // TODO java launcher tasks
-    id("io.papermc.paperweight.patcher") version "2.0.0-SNAPSHOT"
-}
-
-paperweight {
-    upstreams.paper {
-        ref = providers.gradleProperty("paperRef")
-
-        patchFile {
-            path = "paper-server/build.gradle.kts"
-            outputFile = file("papyrus-server/build.gradle.kts")
-            patchFile = file("papyrus-server/build.gradle.kts.patch")
-        }
-        patchFile {
-            path = "paper-api/build.gradle.kts"
-            outputFile = file("papyrus-api/build.gradle.kts")
-            patchFile = file("papyrus-api/build.gradle.kts.patch")
-        }
-        patchDir("paperApi") {
-            upstreamPath = "paper-api"
-            excludes = setOf("build.gradle.kts")
-            patchesDir = file("papyrus-api/paper-patches")
-            outputDir = file("paper-api")
-        }
-    }
+    id("io.papermc.paperweight.core") version "2.0.0-beta.25" apply false
 }
 
 val paperMavenPublicUrl = "https://repo.papermc.io/repository/maven-public/"

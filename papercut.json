@@ -1,0 +1,61 @@
+{
+  "$schema": "papercut/schema.json",
+  "name": "papyrus",
+
+  "downloads": {
+    "repositories": [
+      "https://repo.papermc.io/repository/maven-public",
+      "mavenLocal"
+    ]
+  },
+
+  "upstream": {
+    "name": "paper",
+    "path": "../Paper"
+  },
+
+  "patchDefaults": {
+    "filterFeaturePatches": false
+  },
+
+  "minecraft": {
+    "patches": "papyrus-server/minecraft-patches",
+    "output": "papyrus-server/src/minecraft",
+    "accessTransformers": "build-data/fork.at",
+    "imports": "build-data/dev-imports.txt"
+  },
+
+  "upstreamDirs": [
+    {
+      "from": "paper-server",
+      "exclude": [
+        "src/minecraft",
+        "patches",
+        "build.gradle.kts"
+      ],
+      "patches": "papyrus-server/paper-patches",
+      "output": "paper-server"
+    },
+    {
+      "from": "paper-api",
+      "exclude": [
+        "build.gradle.kts"
+      ],
+      "patches": "papyrus-api/paper-patches",
+      "output": "paper-api"
+    }
+  ],
+
+  "upstreamFiles": [
+    {
+      "from": "paper-server/build.gradle.kts",
+      "patch": "papyrus-server/build.gradle.kts.patch",
+      "output": "papyrus-server/build.gradle.kts"
+    },
+    {
+      "from": "paper-api/build.gradle.kts",
+      "patch": "papyrus-api/build.gradle.kts.patch",
+      "output": "papyrus-api/build.gradle.kts"
+    }
+  ]
+}

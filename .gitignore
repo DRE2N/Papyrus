@@ -6,10 +6,10 @@ build
 
 /run
 
-/fork-server/build.gradle.kts
-/fork-server/src/minecraft
+/papyrus-server/build.gradle.kts
+/papyrus-server/src/minecraft
 /paper-server
-/fork-api/build.gradle.kts
+/papyrus-api/build.gradle.kts
 /paper-api
 /paper-api-generator
 
@@ -18,3 +18,6 @@ build
 # WSL
 Zone.Identifier
 *:Zone.Identifier
+
+# Runs a local build of papercut in this clone
+papercut-wrapper.local.properties

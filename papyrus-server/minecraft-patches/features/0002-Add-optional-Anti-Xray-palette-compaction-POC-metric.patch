@@ -279,7 +279,7 @@ index 2e011a5f648ae5407217ad308dd66235368cd7f8..402ccdd53f24d32f91244d5972d16af4
          // Papyrus end - Compact Anti-Xray packet palettes
          // Paper start - Anti-Xray - Modify blocks
 diff --git a/net/minecraft/server/MinecraftServer.java b/net/minecraft/server/MinecraftServer.java
-index e071798a8e6d913534717ec90490dab7d0bbdfbe..d26757431cdf217a868b87021443030aee2dfbe6 100644
+index cd5a2e05c7617493fe8367cd7ee8be53a8fac7e7..019e402571c4086b9712b8147bb069c98dc32f0a 100644
 --- a/net/minecraft/server/MinecraftServer.java
 +++ b/net/minecraft/server/MinecraftServer.java
 @@ -1610,6 +1610,7 @@ public abstract class MinecraftServer extends ReentrantBlockableEventLoop<TickTa
