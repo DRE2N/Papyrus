@@ -101,6 +101,16 @@ public class SpellEffect {
     public void onRemove() {
     }
 
+    /** @return what this effect currently multiplies all damage of its target with, shown to players */
+    public double damageDealtFactor() {
+        return 1;
+    }
+
+    /** @return what this effect currently multiplies all damage against its target with, shown to players */
+    public double damageTakenFactor() {
+        return 1;
+    }
+
     public double onDamage(LivingEntity damager, double damage, PDamageType type) {
         return damage;
     }

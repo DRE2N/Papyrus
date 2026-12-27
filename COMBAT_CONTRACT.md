@@ -13,10 +13,10 @@ CC-bar values, telegraphs and PvP/PvE coefficients remain authored by plugins.
    vanilla jump critical has already applied its 1.5 multiplier in
    `Player.attack`, so Papyrus adds only the remaining attribute bonus. Spells
    must own their own critical eligibility and avoid a second roll.
-3. Resistance applies after critical damage as a flat subtraction:
-   `max(0, damageAfterCritical - (targetResistance - attackerPenetration))`.
-   Penetration offsets resistance point for point; excess penetration adds
-   flat damage. Resistance can fully block a hit.
+3. Resistance applies after critical damage as a divisor:
+   `damageAfterCritical * 1000 / (1000 + max(0, targetResistance - attackerPenetration))`.
+   1000 resistance halves a hit. Penetration removes resistance point for
+   point, but never adds damage.
 4. Spellbook `onDamage` modifiers run after mitigation. Bukkit's damage event
    can change or cancel the result. A nonpositive or nonfinite final result is
    rejected and does not trigger contact knockback or last-hurt attribution.
@@ -32,6 +32,17 @@ contact knockback was attempted. The flag is off by default.
 `Telemetry` in the API reports casts, hits, rejected hits and heals to one
 `TelemetrySink`. A plugin installs the sink; without one nothing is collected.
 The sink runs on the main thread and must only queue what it receives.
+
+## Cooldown reduction and tenacity
+
+- `stat_cdr` shortens the cooldowns of skills by that many percent, at most 50.
+  Use `SpellCaster.getCooldownMillis(SpellData)` for every cooldown, also when
+  it is only shown.
+- `stat_tenacity` shortens control effects by that many percent, at most 60.
+  Effects opt in with the `ControlEffect` interface (stun, slow, fear, silence,
+  blindness). Effects a caster puts on itself keep their length.
+- Effects that change damage directly report it in `damageDealtFactor()` and
+  `damageTakenFactor()`, so that menus can show it.
 
 ## Hurt cooldown
 

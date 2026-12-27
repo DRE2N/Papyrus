@@ -5,6 +5,9 @@ import de.erethon.papyrus.combat.CombatContext;
 import de.erethon.papyrus.combat.CombatSource;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import de.erethon.papyrus.combat.CombatMath;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.LivingEntity;
 
 import java.util.ArrayList;
@@ -174,7 +177,8 @@ public interface SpellCaster {
         getActiveSpells().remove(spell);
     }
 
-    default void addEffect(LivingEntity caster, EffectData data, int duration, int stacks) {
+    default void addEffect(LivingEntity caster, EffectData data, int fullDuration, int stacks) {
+        int duration = data.isControl() && caster != this ? shortenControl(fullDuration) : fullDuration;
         if (hasEffect(data)) {
             SpellEffect oldEffect = getEffects().stream().filter(e -> e.data.equals(data)).findFirst().get();
             if (oldEffect.canAdd(duration, stacks)) {
@@ -202,6 +206,13 @@ public interface SpellCaster {
             try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.effect(effect))) {
                 effect.onApply();
             }}
+    }
+
+    /** @return the ticks that are left of a stun, slow or similar effect after tenacity */
+    default int shortenControl(int ticks) {
+        AttributeInstance tenacity = ((LivingEntity) this).getAttribute(Attribute.STAT_TENACITY);
+        return tenacity == null || ticks <= 0 ? ticks
+                : Math.max(1, (int) Math.round(ticks * CombatMath.controlFactor(tenacity.getValue())));
     }
 
     default void removeEffect(EffectData effect) {
@@ -253,17 +264,20 @@ public interface SpellCaster {
     }
 
     default int calculateCooldown(SpellData spellData) {
-        long timestamp = getCooldown(spellData);
-        long now = System.currentTimeMillis();
-        int cooldown = (int) (now - timestamp) / 1000;
-        return Math.max(spellData.getCooldown() - cooldown, 1); // 1 because amount = 0 removes the item.
+        long passed = System.currentTimeMillis() - getCooldown(spellData);
+        return (int) Math.max((getCooldownMillis(spellData) - passed + 999) / 1000, 1); // 1 because amount = 0 removes the item.
+    }
+
+    /** @return how long the skill needs to be ready again, including the cooldown reduction of this caster */
+    default long getCooldownMillis(SpellData spellData) {
+        AttributeInstance reduction = ((LivingEntity) this).getAttribute(Attribute.STAT_CDR);
+        double factor = reduction == null ? 1 : CombatMath.cooldownFactor(reduction.getValue());
+        return Math.round(spellData.getCooldown() * 1000L * factor);
     }
 
     default boolean canCast(SpellData spellData) {
         long time = getUsedSpells().getOrDefault(spellData, 0L);
-        double skillCD = spellData.getCooldown();
-        long now = System.currentTimeMillis();
-        return now - time > (skillCD * 1000);
+        return System.currentTimeMillis() - time > getCooldownMillis(spellData);
     }
 
     default long getCooldown(SpellData spellData) {

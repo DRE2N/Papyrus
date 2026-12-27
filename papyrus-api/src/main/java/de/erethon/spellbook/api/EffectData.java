@@ -58,6 +58,11 @@ public class EffectData extends YamlConfiguration {
         return stackMode;
     }
 
+    /** @return whether tenacity shortens this effect */
+    public boolean isControl() {
+        return effectClass != null && ControlEffect.class.isAssignableFrom(effectClass);
+    }
+
     public boolean isPositive() {
         return isPositive;
     }

@@ -1,105 +1,137 @@
 --- a/net/minecraft/world/entity/ai/attributes/Attributes.java
 +++ b/net/minecraft/world/entity/ai/attributes/Attributes.java
-@@ -115,6 +_,102 @@
+@@ -6,6 +_,9 @@
+ import net.minecraft.resources.Identifier;
+ 
+ public class Attributes {
++    /** Papyrus - high enough that no stat ever reaches it. Vanilla stops health at 1024. */
++    private static final double COMBAT_LIMIT = 1_000_000_000;
++
+     public static final double DEFAULT_ATTACK_SPEED = 4.0;
+     public static final Holder<Attribute> AIR_DRAG_MODIFIER = register(
+         "air_drag_modifier", new RangedAttribute("attribute.name.air_drag_modifier", 1.0, 0.0, 2048.0).setSyncable(true)
+@@ -14,7 +_,7 @@
+     public static final Holder<Attribute> ARMOR_TOUGHNESS = register(
+         "armor_toughness", new RangedAttribute("attribute.name.armor_toughness", 0.0, 0.0, 20.0).setSyncable(true)
+     );
+-    public static final Holder<Attribute> ATTACK_DAMAGE = register("attack_damage", new RangedAttribute("attribute.name.attack_damage", 2.0, 0.0, 2048.0));
++    public static final Holder<Attribute> ATTACK_DAMAGE = register("attack_damage", new RangedAttribute("attribute.name.attack_damage", 2.0, 0.0, COMBAT_LIMIT));
+     public static final Holder<Attribute> ATTACK_KNOCKBACK = register("attack_knockback", new RangedAttribute("attribute.name.attack_knockback", 0.0, 0.0, 5.0));
+     public static final Holder<Attribute> ATTACK_SPEED = register(
+         "attack_speed", new RangedAttribute("attribute.name.attack_speed", 4.0, 0.0, 1024.0).setSyncable(true)
+@@ -63,10 +_,10 @@
+     );
+     public static final Holder<Attribute> LUCK = register("luck", new RangedAttribute("attribute.name.luck", 0.0, -1024.0, 1024.0).setSyncable(true));
+     public static final Holder<Attribute> MAX_ABSORPTION = register(
+-        "max_absorption", new RangedAttribute("attribute.name.max_absorption", 0.0, 0.0, 2048.0).setSyncable(true)
++        "max_absorption", new RangedAttribute("attribute.name.max_absorption", 0.0, 0.0, COMBAT_LIMIT).setSyncable(true)
+     );
+     public static final Holder<Attribute> MAX_HEALTH = register(
+-        "max_health", new RangedAttribute("attribute.name.max_health", 20.0, 1.0, 1024.0).setSyncable(true)
++        "max_health", new RangedAttribute("attribute.name.max_health", 20.0, 1.0, COMBAT_LIMIT).setSyncable(true)
+     );
+     public static final Holder<Attribute> MINING_EFFICIENCY = register(
+         "mining_efficiency", new RangedAttribute("attribute.name.mining_efficiency", 0.0, 0.0, 1024.0).setSyncable(true)
+@@ -114,6 +_,102 @@
+     public static final Holder<Attribute> WAYPOINT_RECEIVE_RANGE = register(
          "waypoint_receive_range", new RangedAttribute("attribute.name.waypoint_receive_range", 0.0, 0.0, 6.0E7).setSentiment(Attribute.Sentiment.NEUTRAL)
      );
- 
++
 +    // Papyrus start - Spellbook attributes
 +    public static final Holder<Attribute> ADVANTAGE_AIR = register(
-+        "advantage_air", new RangedAttribute("attribute.name.advantage_air", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_air", new RangedAttribute("attribute.name.advantage_air", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_EARTH = register(
-+        "advantage_earth", new RangedAttribute("attribute.name.advantage_earth", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_earth", new RangedAttribute("attribute.name.advantage_earth", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_FIRE = register(
-+        "advantage_fire", new RangedAttribute("attribute.name.advantage_fire", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_fire", new RangedAttribute("attribute.name.advantage_fire", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_WATER = register(
-+        "advantage_water", new RangedAttribute("attribute.name.advantage_water", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_water", new RangedAttribute("attribute.name.advantage_water", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_PHYSICAL = register(
-+        "advantage_physical", new RangedAttribute("attribute.name.advantage_physical", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_physical", new RangedAttribute("attribute.name.advantage_physical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_MAGICAL = register(
-+        "advantage_magical", new RangedAttribute("attribute.name.advantage_magical", 0.0, 0.0, 4096).setSyncable(false)
++        "advantage_magical", new RangedAttribute("attribute.name.advantage_magical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> ADVANTAGE_PURE = register(
-+            "advantage_pure", new RangedAttribute("attribute.name.advantage_pure", 0.0, 0.0, 4096).setSyncable(false)
++            "advantage_pure", new RangedAttribute("attribute.name.advantage_pure", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +
 +    public static final Holder<Attribute> RESISTANCE_AIR = register(
-+            "resistance_air", new RangedAttribute("attribute.name.resistance_air", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_air", new RangedAttribute("attribute.name.resistance_air", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_EARTH = register(
-+            "resistance_earth", new RangedAttribute("attribute.name.resistance_earth", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_earth", new RangedAttribute("attribute.name.resistance_earth", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_FIRE = register(
-+            "resistance_fire", new RangedAttribute("attribute.name.resistance_fire", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_fire", new RangedAttribute("attribute.name.resistance_fire", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_WATER = register(
-+            "resistance_water", new RangedAttribute("attribute.name.resistance_water", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_water", new RangedAttribute("attribute.name.resistance_water", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_PHYSICAL = register(
-+            "resistance_physical", new RangedAttribute("attribute.name.resistance_physical", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_physical", new RangedAttribute("attribute.name.resistance_physical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_MAGICAL = register(
-+            "resistance_magical", new RangedAttribute("attribute.name.resistance_magical", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_magical", new RangedAttribute("attribute.name.resistance_magical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> RESISTANCE_PURE = register(
-+            "resistance_pure", new RangedAttribute("attribute.name.resistance_pure", 0.0, 0.0, 4096).setSyncable(false)
++            "resistance_pure", new RangedAttribute("attribute.name.resistance_pure", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +
 +    public static final Holder<Attribute> PENETRATION_AIR = register(
-+            "penetration_air", new RangedAttribute("attribute.name.penetration_air", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_air", new RangedAttribute("attribute.name.penetration_air", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_EARTH = register(
-+            "penetration_earth", new RangedAttribute("attribute.name.penetration_earth", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_earth", new RangedAttribute("attribute.name.penetration_earth", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_FIRE = register(
-+            "penetration_fire", new RangedAttribute("attribute.name.penetration_fire", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_fire", new RangedAttribute("attribute.name.penetration_fire", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_WATER = register(
-+            "penetration_water", new RangedAttribute("attribute.name.penetration_water", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_water", new RangedAttribute("attribute.name.penetration_water", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_PHYSICAL = register(
-+            "penetration_physical", new RangedAttribute("attribute.name.penetration_physical", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_physical", new RangedAttribute("attribute.name.penetration_physical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_MAGICAL = register(
-+            "penetration_magical", new RangedAttribute("attribute.name.penetration_magical", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_magical", new RangedAttribute("attribute.name.penetration_magical", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> PENETRATION_PURE = register(
-+            "penetration_pure", new RangedAttribute("attribute.name.penetration_pure", 0.0, 0.0, 4096).setSyncable(false)
++            "penetration_pure", new RangedAttribute("attribute.name.penetration_pure", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +
 +    public static final Holder<Attribute> STAT_CRIT_CHANCE = register(
-+            "stat_crit_chance", new RangedAttribute("attribute.name.stat_crit_chance", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_crit_chance", new RangedAttribute("attribute.name.stat_crit_chance", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_CRIT_DAMAGE = register(
-+            "stat_crit_damage", new RangedAttribute("attribute.name.stat_crit_damage", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_crit_damage", new RangedAttribute("attribute.name.stat_crit_damage", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_CDR = register(
-+            "stat_cdr", new RangedAttribute("attribute.name.stat_cdr", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_cdr", new RangedAttribute("attribute.name.stat_cdr", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_HEALTH_REGEN = register(
-+            "stat_health_regen", new RangedAttribute("attribute.name.stat_health_regen", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_health_regen", new RangedAttribute("attribute.name.stat_health_regen", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_ENERGY_REGEN = register(
-+            "stat_energy_regen", new RangedAttribute("attribute.name.stat_energy_regen", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_energy_regen", new RangedAttribute("attribute.name.stat_energy_regen", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_ENERGY = register(
-+            "stat_energy", new RangedAttribute("attribute.name.stat_energy", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_energy", new RangedAttribute("attribute.name.stat_energy", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_HEALINGPOWER = register(
-+            "stat_healingpower", new RangedAttribute("attribute.name.stat_healingpower", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_healingpower", new RangedAttribute("attribute.name.stat_healingpower", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> STAT_TENACITY = register(
-+            "stat_tenacity", new RangedAttribute("attribute.name.stat_tenacity", 0.0, 0.0, 4096).setSyncable(false)
++            "stat_tenacity", new RangedAttribute("attribute.name.stat_tenacity", 0.0, 0.0, COMBAT_LIMIT).setSyncable(false)
 +    );
 +    public static final Holder<Attribute> COMBAT_HURTINVULNERABILITY = register(
 +            "combat_hurtinvulnerability", new RangedAttribute("attribute.name.combat_hurtinvulnerability", 3.0, 0.0, 4096).setSyncable(false)
 +    );
 +    // Papyrus end
-+
+ 
      private static Holder<Attribute> register(final String name, final Attribute attribute) {
          return Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE, Identifier.withDefaultNamespace(name), attribute);
-     }
