@@ -117,3 +117,34 @@
      }
  
      @Override
+@@ -2587,6 +_,7 @@
+         if (this.getHandle().connection != null) {
+             this.getHandle().connection.send(new ClientboundUpdateAttributesPacket(this.getHandle().getId(), Set.of(this.getScaledMaxHealth())));
+             if (sendHealth) {
++                this.sendHealthWithoutHurtAnimation(); // Papyrus - no hurt animation when the max health changes
+                 this.sendHealthUpdate();
+             }
+         }
+@@ -2594,6 +_,22 @@
+ 
+         this.getHandle().maxHealthCache = this.getMaxHealth();
+     }
++
++    // Papyrus start - no hurt animation when the max health changes
++    /**
++     * The client plays the hurt animation whenever a health packet lowers its health. Entity data changes the health
++     * silently, so a health packet sent after this has nothing left to lower. Real damage has its own packet.
++     */
++    public void sendHealthWithoutHurtAnimation() {
++        ServerPlayer player = this.getHandle();
++        if (player.connection == null || player.queueHealthUpdatePacket) {
++            return;
++        }
++        player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket(player.getId(), List.of(
++            net.minecraft.network.syncher.SynchedEntityData.DataValue.create(net.minecraft.world.entity.LivingEntity.DATA_HEALTH_ID, this.getScaledHealth())
++        )));
++    }
++    // Papyrus end - no hurt animation when the max health changes
+ 
+     @Override
+     public void sendHealthUpdate(double health, int foodLevel, float saturation) {

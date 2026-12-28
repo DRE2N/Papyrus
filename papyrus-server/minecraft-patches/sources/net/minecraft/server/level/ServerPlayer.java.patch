@@ -1,0 +1,24 @@
+--- a/net/minecraft/server/level/ServerPlayer.java
++++ b/net/minecraft/server/level/ServerPlayer.java
+@@ -443,6 +_,7 @@
+     public int newTotalExp = 0;
+     public boolean keepLevel = false;
+     public double maxHealthCache;
++    private float lastSentMaxHealth = -1.0F; // Papyrus - no hurt animation when the max health changes
+     public boolean joining = true;
+     public boolean sentListPacket = false;
+     public boolean suppressTrackerForLogin = false; // Paper - Fire PlayerJoinEvent when Player is actually ready
+@@ -884,6 +_,13 @@
+             }
+ 
+             this.sendMapUpdates(); // Paper - Rework map holder tracking - send each held map's updates once, instead of once per copy in the inventory
++
++            // Papyrus start - no hurt animation when the max health changes
++            if (this.getMaxHealth() != this.lastSentMaxHealth) {
++                this.lastSentMaxHealth = this.getMaxHealth();
++                this.getBukkitEntity().sendHealthWithoutHurtAnimation();
++            }
++            // Papyrus end - no hurt animation when the max health changes
+ 
+             if (this.getHealth() != this.lastSentHealth
+                 || this.lastSentFood != this.foodData.getFoodLevel()
