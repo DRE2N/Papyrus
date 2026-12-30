@@ -1,0 +1,29 @@
+--- a/net/minecraft/world/level/chunk/ChunkAccess.java
++++ b/net/minecraft/world/level/chunk/ChunkAccess.java
+@@ -162,12 +_,15 @@
+         this.chunkPos = chunkPos; this.coordinateKey = ChunkPos.pack(this.locX, this.locZ); // Paper - cache long key
+         this.upgradeData = upgradeData;
+         this.levelHeightAccessor = levelHeightAccessor;
+-        this.sections = new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Papyrus start - Imposters share the section array of the chunk they wrap, they never read their own
++        final boolean imposter = (Object)this instanceof ImposterProtoChunk;
++        this.sections = imposter ? java.util.Objects.requireNonNull(sections) : new LevelChunkSection[levelHeightAccessor.getSectionsCount()];
++        // Papyrus end - Imposters share the section array
+         this.inhabitedTime = inhabitedTime;
+         this.postProcessing = new ShortList[levelHeightAccessor.getSectionsCount()];
+         this.blendingData = blendingData;
+         // Paper - rewrite chunk system
+-        if (sections != null) {
++        if (!imposter && sections != null) { // Papyrus - Imposters share the section array
+             if (this.sections.length == sections.length) {
+                 System.arraycopy(sections, 0, this.sections, 0, this.sections.length);
+             } else {
+@@ -175,7 +_,7 @@
+             }
+         }
+ 
+-        this.replaceMissingSections(containerFactory, this.sections); // Paper - Anti-Xray - make it a non-static method
++        if (!imposter) this.replaceMissingSections(containerFactory, this.sections); // Paper - Anti-Xray - make it a non-static method // Papyrus - Imposters share the section array
+         // Paper start - rewrite chunk system
+         if (!((Object)this instanceof ImposterProtoChunk)) {
+             this.starlight$setBlockNibbles(ca.spottedleaf.moonrise.patches.starlight.light.StarLightEngine.getFilledEmptyLight(levelHeightAccessor));

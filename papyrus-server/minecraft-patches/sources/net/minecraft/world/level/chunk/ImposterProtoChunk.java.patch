@@ -1,0 +1,27 @@
+--- a/net/minecraft/world/level/chunk/ImposterProtoChunk.java
++++ b/net/minecraft/world/level/chunk/ImposterProtoChunk.java
+@@ -31,9 +_,23 @@
+     private final LevelChunk wrapped;
+ 
+     public ImposterProtoChunk(final LevelChunk wrapped) {
+-        super(wrapped.getPos(), UpgradeData.EMPTY, wrapped.levelHeightAccessor, wrapped.getLevel().palettedContainerFactory(), wrapped.getBlendingData());
++        super(wrapped.getPos(), UpgradeData.EMPTY, wrapped.getSections(), new net.minecraft.world.ticks.ProtoChunkTicks<>(), new net.minecraft.world.ticks.ProtoChunkTicks<>(), wrapped.levelHeightAccessor, wrapped.getLevel().palettedContainerFactory(), wrapped.getBlendingData()); // Papyrus - Share the section array
+         this.wrapped = wrapped;
+     }
++
++    // Papyrus start - Share the section array
++    // These two used the empty sections of the imposter. They keep their results, so that generation next to
++    // finished chunks does not change and populators cannot write into a finished chunk from a worker thread.
++    @Override
++    public java.util.Set<Holder<Biome>> collectBiomesInPalette(final java.util.Set<Holder<Biome>> output) {
++        output.add(this.wrapped.getLevel().palettedContainerFactory().defaultBiome());
++        return output;
++    }
++
++    @Override
++    public void setBiome(final int x, final int y, final int z, final Holder<Biome> biome) {
++    }
++    // Papyrus end - Share the section array
+ 
+     // Paper start - rewrite chunk system
+     @Override
