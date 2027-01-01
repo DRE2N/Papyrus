@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/BrewingStandBlockEntity.java
+@@ -167,7 +_,7 @@
+         NonNullList<ItemStack> items = entity.getItems();
+         ItemStack fuel = items.get(4);
+         BrewingFuel brewingFuel = fuel.get(DataComponents.BREWING_FUEL);
+-        if (entity.fuel <= 0 && brewingFuel != null) {
++        if (entity.fuel <= 0 && brewingFuel != null && !de.erethon.papyrus.OwnItems.isOwn(fuel)) { // Papyrus - own items are no vanilla material
+             // Paper start - call BrewingStandFuelEvent
+             org.bukkit.event.inventory.BrewingStandFuelEvent event = new org.bukkit.event.inventory.BrewingStandFuelEvent(
+                 org.bukkit.craftbukkit.block.CraftBlock.at(level, pos),
+@@ -362,7 +_,7 @@
+     @Override
+     public boolean canPlaceItem(final int slot, final ItemStack itemStack) {
+         if (slot == 4) {
+-            return itemStack.has(DataComponents.BREWING_FUEL);
++            return itemStack.has(DataComponents.BREWING_FUEL) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+         }
+ 
+         if (this.level == null) {

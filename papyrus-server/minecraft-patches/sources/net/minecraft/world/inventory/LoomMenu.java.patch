@@ -1,0 +1,25 @@
+--- a/net/minecraft/world/inventory/LoomMenu.java
++++ b/net/minecraft/world/inventory/LoomMenu.java
+@@ -95,7 +_,7 @@
+         this.bannerSlot = this.addSlot(new Slot(this.inputContainer, 0, 13, 26, Slot.Section.INPUT) {
+             @Override
+             public boolean mayPlace(final ItemStack itemStack) {
+-                return itemStack.getItem() instanceof BannerItem;
++                return itemStack.getItem() instanceof BannerItem && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+             }
+         });
+         this.dyeSlot = this.addSlot(new Slot(this.inputContainer, 1, 33, 26, Slot.Section.INPUT) {
+@@ -141,11 +_,11 @@
+     }
+ 
+     private static boolean isPatternItem(final ItemStack itemStack) {
+-        return itemStack.is(ItemTags.LOOM_PATTERNS) && itemStack.has(DataComponents.PROVIDES_BANNER_PATTERNS);
++        return itemStack.is(ItemTags.LOOM_PATTERNS) && itemStack.has(DataComponents.PROVIDES_BANNER_PATTERNS) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+     }
+ 
+     private static boolean isDyeItem(final ItemStack itemStack) {
+-        return itemStack.is(ItemTags.LOOM_DYES) && itemStack.has(DataComponents.DYE);
++        return itemStack.is(ItemTags.LOOM_DYES) && itemStack.has(DataComponents.DYE) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+     }
+ 
+     @Override

@@ -1,0 +1,10 @@
+--- a/net/minecraft/world/item/trading/ItemCost.java
++++ b/net/minecraft/world/item/trading/ItemCost.java
+@@ -55,6 +_,6 @@
+     }
+ 
+     public boolean test(final ItemStack itemStack) {
+-        return itemStack.is(this.item) && this.components.test(itemStack);
++        return itemStack.is(this.item) && this.components.test(itemStack) && (!this.components.isEmpty() || !de.erethon.papyrus.OwnItems.isOwn(itemStack)); // Papyrus - own items only pay where they are asked for
+     }
+ }

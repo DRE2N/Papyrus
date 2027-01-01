@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/inventory/EnchantmentMenu.java
++++ b/net/minecraft/world/inventory/EnchantmentMenu.java
+@@ -75,7 +_,7 @@
+         this.addSlot(new Slot(this.enchantSlots, 1, 35, 47, Slot.Section.INPUT) {
+             @Override
+             public boolean mayPlace(final ItemStack itemStack) {
+-                return itemStack.is(Items.LAPIS_LAZULI);
++                return itemStack.is(Items.LAPIS_LAZULI) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+             }
+ 
+             @Override

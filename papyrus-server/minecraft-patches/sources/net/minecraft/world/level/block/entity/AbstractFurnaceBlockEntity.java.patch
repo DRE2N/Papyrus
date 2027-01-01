@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
++++ b/net/minecraft/world/level/block/entity/AbstractFurnaceBlockEntity.java
+@@ -361,6 +_,7 @@
+     }
+ 
+     protected int getBurnDuration(final ServerLevel level, final ItemStack fuelItem) {
++        if (de.erethon.papyrus.OwnItems.isOwn(fuelItem)) return 0; // Papyrus - own items are no vanilla material
+         return ResolvableInt.getFromItem(fuelItem, DataComponents.COOKING_FUEL, CookingFuel::burnTime, this.getLootContext(level), 0);
+     }
+ 
+@@ -444,7 +_,7 @@
+         }
+ 
+         ItemStack fuelSlot = this.items.get(1);
+-        return itemStack.has(DataComponents.COOKING_FUEL) || itemStack.is(Items.BUCKET) && !fuelSlot.is(Items.BUCKET);
++        return itemStack.has(DataComponents.COOKING_FUEL) && !de.erethon.papyrus.OwnItems.isOwn(itemStack) || itemStack.is(Items.BUCKET) && !fuelSlot.is(Items.BUCKET);
+     }
+ 
+     @Override

@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/inventory/AbstractFurnaceMenu.java
++++ b/net/minecraft/world/inventory/AbstractFurnaceMenu.java
+@@ -160,7 +_,7 @@
+     }
+ 
+     protected boolean isFuel(final ItemStack itemStack) {
+-        return itemStack.has(DataComponents.COOKING_FUEL);
++        return itemStack.has(DataComponents.COOKING_FUEL) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+     }
+ 
+     public float getBurnProgress() {

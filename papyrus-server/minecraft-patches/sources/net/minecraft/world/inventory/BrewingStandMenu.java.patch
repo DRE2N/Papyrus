@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/inventory/BrewingStandMenu.java
++++ b/net/minecraft/world/inventory/BrewingStandMenu.java
+@@ -148,7 +_,7 @@
+         }
+ 
+         public static boolean mayPlaceItem(final ItemStack itemStack) {
+-            return itemStack.has(DataComponents.BREWING_FUEL);
++            return itemStack.has(DataComponents.BREWING_FUEL) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+         }
+ 
+         @Override

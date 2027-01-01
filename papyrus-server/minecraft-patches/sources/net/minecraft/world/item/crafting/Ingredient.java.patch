@@ -1,0 +1,11 @@
+--- a/net/minecraft/world/item/crafting/Ingredient.java
++++ b/net/minecraft/world/item/crafting/Ingredient.java
+@@ -94,7 +_,7 @@
+             return this.itemStacks.contains(input); // Paper - Improve exact choice recipe ingredients (hashing FTW!)
+         }
+         // CraftBukkit end
+-        return input.is(this.values);
++        return input.is(this.values) && !de.erethon.papyrus.OwnItems.isOwn(input); // Papyrus - own items are no vanilla material
+     }
+ 
+     // Paper start - Improve exact choice recipe ingredients

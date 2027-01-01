@@ -1,0 +1,20 @@
+--- a/net/minecraft/world/inventory/BeaconMenu.java
++++ b/net/minecraft/world/inventory/BeaconMenu.java
+@@ -44,7 +_,7 @@
+         this.beacon = new SimpleContainer(this.createBlockHolder(access), 1) {
+             @Override
+             public boolean canPlaceItem(final int slot, final ItemStack itemStack) {
+-                return itemStack.is(ItemTags.BEACON_PAYMENT_ITEMS);
++                return itemStack.is(ItemTags.BEACON_PAYMENT_ITEMS) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+             }
+ 
+             @Override
+@@ -198,7 +_,7 @@
+ 
+         @Override
+         public boolean mayPlace(final ItemStack itemStack) {
+-            return itemStack.is(ItemTags.BEACON_PAYMENT_ITEMS);
++            return itemStack.is(ItemTags.BEACON_PAYMENT_ITEMS) && !de.erethon.papyrus.OwnItems.isOwn(itemStack); // Papyrus - own items are no vanilla material
+         }
+ 
+         @Override

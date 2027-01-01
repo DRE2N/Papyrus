@@ -161,7 +161,7 @@
              }
              // Paper end - EntityRegainHealthEvent
          }
-@@ -1453,8 +_,185 @@
+@@ -1453,8 +_,187 @@
          return this.hurtTime > 0;
      }
  
@@ -226,6 +226,8 @@
 +        if (attacker != null) {
 +            if (attacker instanceof LivingEntity living) {
 +                penetration = living.getAttributeValue(damageType.penetration);
++                // Every hit passes here exactly once, so weapons and skills are treated alike
++                amount *= (float) living.getBukkitEntity().damageDealtFactor();
 +                // Spellbook spells may already roll their own critical result. Papyrus
 +                // only adds attribute crits to physical basic attacks.
 +                if (damageType == CraftPDamageType.PHYSICAL
@@ -309,8 +311,8 @@
 +                indicateDamage(x, z);
 +            }
 +            landed = breakdown.withFinalDamage(finalDmg);
-+        } else if (directEntity == null && !damageSource.is(net.minecraft.world.damagesource.DamageTypes.GENERIC)) {
-+            // Falls, fire, drowning etc. Plugins scale or cancel these
++        } else {
++            // Falls, fire, drowning, arrows and explosions nobody caused, and damage by plugins. Plugins scale or cancel these
 +            EntityDamageEvent event = CraftEventFactory.callNonLivingEntityDamageEvent(this, damageSource, finalDmg, false);
 +            finalDmg = event.getFinalDamage();
 +            if (event.isCancelled() || !Double.isFinite(finalDmg) || finalDmg <= 0) {

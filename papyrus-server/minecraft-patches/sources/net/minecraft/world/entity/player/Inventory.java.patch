@@ -16,6 +16,15 @@
  
  public class Inventory implements Container, Nameable {
      public static final int POP_TIME_DURATION = 5;
+@@ -251,7 +_,7 @@
+     }
+ 
+     public static boolean isUsableForCrafting(final ItemStack item) {
+-        return !item.isDamaged() && !item.isEnchanted() && !item.has(DataComponents.CUSTOM_NAME);
++        return !item.isDamaged() && !item.isEnchanted() && !item.has(DataComponents.CUSTOM_NAME) && !de.erethon.papyrus.OwnItems.isOwn(item); // Papyrus - own items are no vanilla material
+     }
+ 
+     public int findSlotMatchingCraftingIngredient(final io.papermc.paper.inventory.recipe.ItemOrExact item, final ItemStack existingItem) { // Paper - Improve exact choice recipe ingredients
 @@ -504,6 +_,10 @@
  
      public void load(final ValueInput.TypedInputList<ItemStackWithSlot> input) {
