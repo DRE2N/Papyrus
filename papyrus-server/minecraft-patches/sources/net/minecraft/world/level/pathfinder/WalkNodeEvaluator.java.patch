@@ -18,7 +18,7 @@
          this.pathTypesByPosCacheByMob.clear();
          this.collisionCache.clear();
          super.done();
-@@ -48,19 +_,20 @@
+@@ -48,19 +_,19 @@
      @Override
      public Node getStart() {
          BlockPos.MutableBlockPos reusablePos = new BlockPos.MutableBlockPos();
@@ -31,10 +31,10 @@
 +        if (!this.mobContext.canStandOnFluid(blockState.getFluidState())) {
 +            if (this.canFloat() && this.mobContext.inWater()) {
                  while (blockState.getFluidState().is(FluidTags.ENTITY_FLOATABLE)) {
-                     blockState = this.currentContext.getBlockState(reusablePos.set(this.mob.getX(), ++startY, this.mob.getZ()));
+-                    blockState = this.currentContext.getBlockState(reusablePos.set(this.mob.getX(), ++startY, this.mob.getZ()));
++                    blockState = this.currentContext.getBlockState(reusablePos.set(this.mobContext.x(), ++startY, this.mobContext.z())); // Papyrus - Asynchronous pathfinding: the mob is absent on a worker
                  }
  
-+                    blockState = this.currentContext.getBlockState(reusablePos.set(this.mobContext.x(), ++startY, this.mobContext.z()));
                  startY--;
 -            } else if (this.mob.onGround()) {
 -                startY = Mth.floor(this.mob.getY() + 0.5);

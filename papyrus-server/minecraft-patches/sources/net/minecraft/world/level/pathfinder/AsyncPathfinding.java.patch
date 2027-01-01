@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/net/minecraft/world/level/pathfinder/AsyncPathfinding.java
-@@ -1,0 +_,103 @@
+@@ -1,0 +_,108 @@
 +package net.minecraft.world.level.pathfinder;
 +
 +import java.util.Set;
@@ -88,6 +88,11 @@
 +                Path path = pathFinder.findPath(region, mob, immutableTargets, maxPathLength, reachRange, maxVisitedNodesMultiplier);
 +                future.complete(path);
 +            } catch (Throwable throwable) {
++                // Papyrus start - A failed search only looks like "no path" to the mob, so it has to show up in the log
++                if (!(throwable instanceof InterruptedException) && !Thread.currentThread().isInterrupted()) {
++                    de.erethon.papyrus.world.WorkerFailures.report("Asynchronous pathfinding", throwable);
++                }
++                // Papyrus end
 +                future.completeExceptionally(throwable);
 +            }
 +            return null;

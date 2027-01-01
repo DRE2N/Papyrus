@@ -14,27 +14,35 @@
  import net.minecraft.world.level.pathfinder.PathType;
  import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
  import net.minecraft.world.phys.HitResult;
-@@ -37,6 +_,7 @@
+@@ -37,6 +_,8 @@
      protected final Mob mob;
      protected final Level level;
      protected @Nullable Path path;
 +    private @Nullable AsyncPath pendingPath;
++    private boolean keptPathDuringRecompute; // Papyrus - Keep walking the old path until its replacement arrives
      protected double speedModifier;
      protected int tick;
      protected int lastStuckCheck;
-@@ -102,10 +_,16 @@
+@@ -102,10 +_,23 @@
          if (this.level.getGameTime() - this.timeLastRecompute <= 20L || !this.canUpdatePath()) {
              this.hasDelayedRecomputation = true;
          } else if (this.targetPos != null) {
 +            this.cancelPendingPath();
++            Path previous = this.path; // Papyrus - Keep walking the old path until its replacement arrives
              this.path = null;
 -            this.path = this.createPath(this.targetPos, this.reachRange);
 +            Path replacement = this.createPath(this.targetPos, this.reachRange);
 +            this.hasDelayedRecomputation = replacement == null;
 +            if (replacement instanceof AsyncPath asyncPath) {
 +                this.moveTo(asyncPath, this.speedModifier);
++                // Papyrus start - Keep walking the old path until its replacement arrives
++                // The worker's answer replaces it, and an answer without a path clears it as the synchronous search does.
++                this.path = previous;
++                this.keptPathDuringRecompute = previous != null;
++                // Papyrus end - Keep walking the old path until its replacement arrives
 +            } else {
 +                this.path = replacement;
++                this.keptPathDuringRecompute = false; // Papyrus
 +            }
              this.timeLastRecompute = this.level.getGameTime();
 -            this.hasDelayedRecomputation = false;
@@ -132,7 +140,7 @@
      }
  
      public boolean moveTo(final Entity target, final double speedModifier) {
-@@ -243,10 +_,25 @@
+@@ -243,10 +_,26 @@
  
      public boolean moveTo(final @Nullable Path newPath, final double speedModifier) {
          if (newPath == null) {
@@ -156,6 +164,7 @@
 +        // Papyrus end - Keep goals active while a worker calculates their path
 +
 +        this.cancelPendingPath();
++        this.keptPathDuringRecompute = false; // Papyrus - Keep walking the old path until its replacement arrives
          boolean pathChanged = !newPath.sameAs(this.path);
          if (pathChanged) {
              this.path = newPath;
@@ -181,7 +190,7 @@
              if (this.canUpdatePath()) {
                  this.followThePath();
              } else if (this.path != null && !this.path.isDone()) {
-@@ -290,16 +_,51 @@
+@@ -290,16 +_,58 @@
                  }
              }
  
@@ -205,10 +214,17 @@
 +        if (processed == null || processed.isDone()
 +            || !request.isStartStillValid(this.mob.position())
 +            || !request.isRegionStillValid(this.mob.getVirtualTerrainProvider())) {
++            // Papyrus start - Keep walking the old path until its replacement arrives
++            if (this.keptPathDuringRecompute) {
++                this.keptPathDuringRecompute = false;
++                this.path = null;
++            }
++            // Papyrus end - Keep walking the old path until its replacement arrives
 +            this.hasDelayedRecomputation |= !this.hasUsablePath() && this.targetPos != null;
 +            return;
 +        }
 +
++        this.keptPathDuringRecompute = false; // Papyrus - Keep walking the old path until its replacement arrives
 +        this.path = processed;
 +        this.targetPos = processed.getTarget();
 +        this.resetTimeout();
@@ -249,12 +265,13 @@
      }
  
      public boolean isInProgress() {
-@@ -417,7 +_,9 @@
+@@ -417,7 +_,10 @@
      }
  
      public void stop() {
 +        this.cancelPendingPath();
          this.path = null;
++        this.keptPathDuringRecompute = false; // Papyrus - Keep walking the old path until its replacement arrives
 +        this.hasDelayedRecomputation = false;
      }
  

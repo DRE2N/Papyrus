@@ -1,0 +1,14 @@
+--- a/io/papermc/paper/entity/activation/ActivationRange.java
++++ b/io/papermc/paper/entity/activation/ActivationRange.java
+@@ -224,6 +_,11 @@
+             if (living.blockPosition().equals(living.getLastClimbablePos().orElse(null)) || living.isJumping() || living.hurtTime > 0 || !living.getActiveEffectsMap().isEmpty() || living.isFreezing()) {
+                 return 1;
+             }
++            // Papyrus start - Spellbook effects only tick on active entities, so they keep their bearer awake like vanilla effects
++            if (!living.getBukkitEntity().getEffects().isEmpty()) {
++                return 1;
++            }
++            // Papyrus end
+             if (entity instanceof final Mob mob && mob.getTarget() != null) {
+                 return 20;
+             }

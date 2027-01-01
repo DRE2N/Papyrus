@@ -1,6 +1,6 @@
 --- a/net/minecraft/core/component/PatchedDataComponentMap.java
 +++ b/net/minecraft/core/component/PatchedDataComponentMap.java
-@@ -208,6 +_,19 @@
+@@ -208,6 +_,30 @@
          return new DataComponentPatch(this.patch);
      }
  
@@ -8,12 +8,23 @@
 +    public DataComponentPatch asClientFilteredPatch() {
 +        if (this.patch.isEmpty()) {
 +            return DataComponentPatch.EMPTY;
++        } else if (!this.hasClientFilteredComponents()) {
++            return this.asPatch(); // Nothing to strip: no copy
 +        } else {
 +            PatchedDataComponentMap filteredPatch = this.copy();
 +            filteredPatch.remove(DataComponents.ATTRIBUTE_MODIFIERS); // Client does not like our attributes
 +            filteredPatch.remove(DataComponents.CUSTOM_DATA); // Players shouldn't know about item chances and so on
 +            return filteredPatch.asPatch();
 +        }
++    }
++
++    // Removing a component the item type has by default writes a removal into the patch, so the defaults count too
++    private boolean hasClientFilteredComponents() {
++        if (this.patch.containsKey(DataComponents.ATTRIBUTE_MODIFIERS) || this.patch.containsKey(DataComponents.CUSTOM_DATA)) {
++            return true;
++        }
++        net.minecraft.world.item.component.ItemAttributeModifiers modifiers = this.prototype.get(DataComponents.ATTRIBUTE_MODIFIERS);
++        return modifiers != null && !modifiers.modifiers().isEmpty() || this.prototype.get(DataComponents.CUSTOM_DATA) != null;
 +    }
 +    // Papyrus end
 +

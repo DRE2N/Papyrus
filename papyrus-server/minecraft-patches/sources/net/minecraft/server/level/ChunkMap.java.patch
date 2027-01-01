@@ -40,7 +40,7 @@
  
 -            final ServerPlayer[] playersRaw = players.getRawDataUnchecked();
 +            var candidates = players;
-+            if (this.entity instanceof net.minecraft.world.entity.Mob && this.entity.getPassengers().isEmpty()) {
++            if (this.entity.getPassengers().isEmpty()) { // Papyrus - All entity types: only passengers can widen the range beyond this.range
 +                // A chunk N+1 columns away is strictly more than N*16 blocks away on that axis.
 +                int range = this.scaledRange(this.range);
 +                NearbyMapType area = null;

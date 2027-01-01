@@ -108,7 +108,7 @@
  
          super.baseTick();
          ProfilerFiller profiler = Profiler.get();
-@@ -524,11 +_,31 @@
+@@ -524,11 +_,34 @@
          }
  
          this.tickEffects();
@@ -130,7 +130,10 @@
 +            int gained = (int) (energyRegenRest + 1.0E-6);
 +            energyRegenRest -= gained;
 +            getBukkitEntity().addEnergy(gained);
-+            heal((float) healthRegen);
++            // Papyrus - No heal event when there is nothing to regenerate. Negative regeneration still drains.
++            if (healthRegen < 0 || (healthRegen > 0 && getHealth() < getMaxHealth())) {
++                heal((float) healthRegen);
++            }
 +        }
 +        getBukkitEntity().tick();
 +    }
@@ -158,17 +161,33 @@
              }
              // Paper end - EntityRegainHealthEvent
          }
-@@ -1453,8 +_,164 @@
+@@ -1453,8 +_,185 @@
          return this.hurtTime > 0;
      }
  
 +    private final de.erethon.papyrus.combat.EnvironmentalDamageCooldown environmentalDamageCooldown = new de.erethon.papyrus.combat.EnvironmentalDamageCooldown();
++
++    // Papyrus start - Refuse damage that is not a number
++    private static final java.util.Set<String> NON_FINITE_DAMAGE_LOGGED = java.util.concurrent.ConcurrentHashMap.newKeySet();
++
++    private boolean refuseNonFiniteDamage(final DamageSource damageSource, final double amount) {
++        if (Double.isFinite(amount)) {
++            return false;
++        }
++        String sourceType = damageSource.getMsgId();
++        if (NON_FINITE_DAMAGE_LOGGED.add(sourceType)) {
++            LOGGER.warn("Refused {} damage of type '{}' to {}. Further cases of this type are not logged.", amount, sourceType, this, new Throwable("Origin of the damage"));
++        }
++        return true;
++    }
++    // Papyrus end - Refuse damage that is not a number
 +
 +    public boolean hurtServer(ServerLevel level, DamageSource damageSource, float amount, CraftPDamageType damageType) {
 +        if (isInvulnerable() || isRemoved() || dead || getHealth() <= 0F || isInvulnerableTo((ServerLevel) level, damageSource) || level().isClientSide()) {
 +            de.erethon.papyrus.combat.CombatDiagnostics.rejected(this, de.erethon.papyrus.telemetry.RejectedHit.Reason.INVULNERABLE, damageSource, null, amount);
 +            return false;
 +        }
++        if (this.refuseNonFiniteDamage(damageSource, amount)) return false; // Papyrus - Refuse damage that is not a number
 +        Entity attacker = damageSource.getEntity();
 +        de.erethon.papyrus.combat.CombatSource combatSource = de.erethon.papyrus.combat.CombatContext.capture();
 +        Entity directEntity = damageSource.getDirectEntity();
@@ -300,6 +319,11 @@
 +                return false;
 +            }
 +        }
++        if (this.refuseNonFiniteDamage(damageSource, finalDmg)) return false; // Papyrus - Refuse damage that is not a number
++        // Papyrus start - A hit wakes its target. This path sets no hurtTime, which is what the activation range looks at
++        this.noActionTime = 0;
++        this.activatedTick = Math.max(this.activatedTick, net.minecraft.server.MinecraftServer.currentTick + 20);
++        // Papyrus end
 +        markHurt();
 +        if (basicContact) this.damageCooldownTime = (int) getAttribute(Attributes.COMBAT_HURTINVULNERABILITY).getValue();
 +        playHurtSound(damageSource);

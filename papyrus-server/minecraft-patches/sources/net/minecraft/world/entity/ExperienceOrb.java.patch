@@ -1,0 +1,19 @@
+--- a/net/minecraft/world/entity/ExperienceOrb.java
++++ b/net/minecraft/world/entity/ExperienceOrb.java
+@@ -263,6 +_,8 @@
+         }
+     }
+ 
++    private static final boolean ORBS_ENABLED = Boolean.getBoolean("papyrus.experience-orbs"); // Papyrus
++
+     public static void award(final ServerLevel level, final Vec3 pos, final int amount) {
+         awardWithDirection(level, pos, Vec3.ZERO, amount);
+     }
+@@ -273,6 +_,7 @@
+     }
+     public static void awardWithDirection(final ServerLevel level, final Vec3 pos, final Vec3 roughDirection, int amount, org.bukkit.entity.ExperienceOrb.@Nullable SpawnReason reason, final @Nullable Entity triggerId, final @Nullable Entity sourceId) {
+     // Paper end - add reason to orbs
++        if (!ORBS_ENABLED) return; // Papyrus - Experience orbs are not used: skip the entity and its cancelled spawn event
+         while (amount > 0) {
+             int newCount = getExperienceValue(amount);
+             amount -= newCount;

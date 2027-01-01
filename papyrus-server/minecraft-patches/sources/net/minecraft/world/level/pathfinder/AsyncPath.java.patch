@@ -1,6 +1,6 @@
 --- /dev/null
 +++ b/net/minecraft/world/level/pathfinder/AsyncPath.java
-@@ -1,0 +_,102 @@
+@@ -1,0 +_,153 @@
 +package net.minecraft.world.level.pathfinder;
 +
 +import java.util.List;
@@ -88,6 +88,57 @@
 +    public boolean isDone() {
 +        return false;
 +    }
++
++    // Papyrus start - A pending path has no nodes: callers that only check isDone() must not fail on it
++    private Node pendingNode() {
++        BlockPos target = this.getTarget();
++        return new Node(target.getX(), target.getY(), target.getZ());
++    }
++
++    @Override
++    public Node getNode(final int i) {
++        return this.pendingNode();
++    }
++
++    @Override
++    public void replaceNode(final int index, final Node replaceWith) {
++    }
++
++    @Override
++    public Vec3 getEntityPosAtNode(final net.minecraft.world.entity.Entity entity, final int index) {
++        return Vec3.atBottomCenterOf(this.getTarget());
++    }
++
++    @Override
++    public BlockPos getNodePos(final int index) {
++        return this.getTarget();
++    }
++
++    @Override
++    public Vec3 getNextEntityPos(final net.minecraft.world.entity.Entity entity) {
++        return Vec3.atBottomCenterOf(this.getTarget());
++    }
++
++    @Override
++    public BlockPos getNextNodePos() {
++        return this.getTarget();
++    }
++
++    @Override
++    public Node getNextNode() {
++        return this.pendingNode();
++    }
++
++    @Override
++    public @Nullable Node getPreviousNode() {
++        return null;
++    }
++
++    @Override
++    public Path copy() {
++        return this;
++    }
++    // Papyrus end - A pending path has no nodes: callers that only check isDone() must not fail on it
 +
 +    @Override
 +    public boolean canReach() {

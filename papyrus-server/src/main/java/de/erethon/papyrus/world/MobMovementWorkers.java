@@ -36,7 +36,8 @@ public final class MobMovementWorkers {
     public String statistics() {
         return "movement workers " + THREADS + ", queued batches " + POOL.getQueue().size() + ", solved " + solved.sum()
                 + ", exact " + exact + ", envelope " + envelopeHits + ", adjusted " + adjusted + ", fallback " + fallback
-                + ", supports " + supports + ", contact sweeps skipped " + contactSkips + ", deferred " + shed + ", worker failures " + failures.sum();
+                + ", supports " + supports + ", contact sweeps skipped " + contactSkips + ", deferred " + shed + ", worker failures " + failures.sum()
+                + (failures.sum() == 0 ? "" : " (" + WorkerFailures.summary() + ")");
     }
 
     public static final class Mailbox {
@@ -143,7 +144,7 @@ public final class MobMovementWorkers {
                             solved.increment();
                         } catch (RuntimeException ex) {
                             j.slot.plan = null;
-                            if (failures.sum() == 0) com.mojang.logging.LogUtils.getLogger().error("Mob movement preparation failed", ex);
+                            WorkerFailures.report("Mob movement preparation", ex);
                             failures.increment();
                         } finally { j.slot.busy = false; }
                     }
