@@ -1,0 +1,40 @@
+--- a/src/main/java/org/bukkit/configuration/file/FileConfiguration.java
++++ b/src/main/java/org/bukkit/configuration/file/FileConfiguration.java
+@@ -64,13 +_,32 @@
+ 
+         String data = saveToString();
+ 
+-        Writer writer = new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8);
+-
++        // Papyrus start - a server that is killed while saving must not leave an empty file
++        java.nio.file.Path target = file.toPath();
++        if (java.nio.file.Files.exists(target)) {
++            target = target.toRealPath(); // Keep symbolic links
++        }
++        java.nio.file.Path temporary = target.resolveSibling(target.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");
+         try {
+-            writer.write(data);
+-        } finally {
+-            writer.close();
++            try (FileOutputStream stream = new FileOutputStream(temporary.toFile())) {
++                stream.write(data.getBytes(StandardCharsets.UTF_8));
++                stream.getFD().sync();
++            }
++            for (int attempt = 1; ; attempt++) {
++                try {
++                    java.nio.file.Files.move(temporary, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
++                    return;
++                } catch (java.nio.file.AccessDeniedException ex) {
++                    if (attempt == 20) throw ex;
++                    java.util.concurrent.locks.LockSupport.parkNanos(5_000_000L); // Windows refuses it while somebody reads the file
++                }
++            }
++        } catch (IOException ex) {
++            // The folder is read-only or the file is a mount of its own, so it can only be overwritten
++            java.nio.file.Files.writeString(target, data, StandardCharsets.UTF_8);
++            java.nio.file.Files.deleteIfExists(temporary);
+         }
++        // Papyrus end - a server that is killed while saving must not leave an empty file
+     }
+ 
+     /**
