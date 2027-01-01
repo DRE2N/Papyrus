@@ -107,7 +107,10 @@ public class SpellEffect {
     public void onRemove() {
     }
 
-    /** @return what this effect currently multiplies all damage of its target with, shown to players */
+    /**
+     * @return what this effect currently multiplies all damage of its target with, shown to players. The server applies
+     * it to every hit, so onAttack must not do it again.
+     */
     public double damageDealtFactor() {
         return 1;
     }

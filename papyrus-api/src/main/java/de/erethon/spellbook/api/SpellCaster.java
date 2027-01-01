@@ -133,7 +133,28 @@ public interface SpellCaster {
 
 
     /**
-     * Called when this entity deals damage
+     * What the effects on this entity multiply all damage it deals with. The server applies it once to every hit,
+     * whether it comes from a weapon, a skill, an effect or a trait.
+     */
+    default double damageDealtFactor() {
+        double factor = 1;
+        for (SpellEffect effect : getEffects()) {
+            factor *= effect.damageDealtFactor();
+        }
+        return Double.isFinite(factor) ? Math.max(factor, 0) : 1;
+    }
+
+    /**
+     * For damage that is a share of a hit that already landed. The effects are part of that hit and would count again
+     * when the share is dealt.
+     */
+    default double withoutDealtFactor(double damage) {
+        double factor = damageDealtFactor();
+        return factor > 0 ? damage / factor : damage;
+    }
+
+    /**
+     * Called when this entity hits with its weapon, before the hit lands. Skills do not come through here.
      */
     default double onAttack(LivingEntity target, double damage, PDamageType type) {
         for (SpellbookSpell spell : new ArrayList<>(getActiveSpells())) {
