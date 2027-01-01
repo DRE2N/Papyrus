@@ -11,6 +11,7 @@ import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.entity.LivingEntity;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
@@ -73,7 +74,9 @@ public interface SpellCaster {
     void setChanneling(boolean channeling);
 
     default void tick() {
-        for (SpellEffect effect : new ArrayList<>(getEffects())) {
+        // This runs for every living entity in every tick, and most have neither effects nor traits to copy.
+        Set<SpellEffect> effects = getEffects();
+        for (SpellEffect effect : effects.isEmpty() ? Collections.<SpellEffect>emptyList() : new ArrayList<>(effects)) {
             if (!getEffects().contains(effect)) {
                 continue;
             }
@@ -81,7 +84,7 @@ public interface SpellCaster {
                 SpellEffectRemoveEvent event = new SpellEffectRemoveEvent(this, effect, effect.data, SpellEffectRemoveEvent.Reason.EXPIRED);
                 event.callEvent();
                 if (event.isCancelled()) {
-                    return;
+                    continue; // The other effects and the traits still have to tick
                 }
                 try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.effect(effect))) {
                     effect.onRemove();
@@ -95,7 +98,8 @@ public interface SpellCaster {
                 effect.tick();
             }
         }
-        for (SpellTrait trait : new ArrayList<>(getActiveTraits())) {
+        Set<SpellTrait> traits = getActiveTraits();
+        for (SpellTrait trait : traits.isEmpty() ? Collections.<SpellTrait>emptyList() : new ArrayList<>(traits)) {
             if (!trait.active) {
                 continue;
             }
@@ -178,11 +182,15 @@ public interface SpellCaster {
     }
 
     default void addEffect(LivingEntity caster, EffectData data, int fullDuration, int stacks) {
+        // Every harmful effect comes through here, whatever skill, trait or area it is from.
+        if (!data.isPositive() && !Hostility.allows(caster, (LivingEntity) this)) {
+            return;
+        }
         int duration = data.isControl() && caster != this ? shortenControl(fullDuration) : fullDuration;
         if (hasEffect(data)) {
             SpellEffect oldEffect = getEffects().stream().filter(e -> e.data.equals(data)).findFirst().get();
             if (oldEffect.canAdd(duration, stacks)) {
-                SpellEffectAddEvent event = new SpellEffectAddEvent(this, oldEffect, data, true);
+                SpellEffectAddEvent event = new SpellEffectAddEvent(this, oldEffect, data, true, caster);
                 event.callEvent();
                 if (event.isCancelled()) {
                     return;
@@ -194,7 +202,7 @@ public interface SpellCaster {
             }
         } else {
             SpellEffect effect = data.getActiveEffect(caster, (LivingEntity) this, duration, stacks);
-            SpellEffectAddEvent event = new SpellEffectAddEvent(this, effect, data, false);
+            SpellEffectAddEvent event = new SpellEffectAddEvent(this, effect, data, false, caster);
             event.callEvent();
             if (event.isCancelled()) {
                 return;
@@ -358,10 +366,12 @@ public interface SpellCaster {
             }
             if (trait.data.affectedBySpell(spell.data)) {
                 try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.trait(trait))) {
-                    if (trait.onSpellCast(spell) == null) {
+                    SpellbookSpell afterTrait = trait.onSpellCast(spell);
+                    if (afterTrait == null) {
                         spell.cancel();
+                        continue;
                     }
-                    SpellData afterTraitData = trait.onSpellCast(spell).data;
+                    SpellData afterTraitData = afterTrait.data;
                     if (afterTraitData != spell.data) {
                         spell.cancel();
                         cast(afterTraitData);

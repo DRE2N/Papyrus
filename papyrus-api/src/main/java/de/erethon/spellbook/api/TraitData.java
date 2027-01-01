@@ -104,7 +104,7 @@ public class TraitData extends YamlConfiguration {
         for (String id : affectedIDs) {
             SpellData data = spellbookAPI.getLibrary().getSpellByID(id);
             if (data == null) {
-                spellbookAPI.getServer().getLogger().warning("Could not find spell with ID " + id + " (Trait: " + id + ")");
+                spellbookAPI.getServer().getLogger().warning("Could not find spell with ID " + id + " (Trait: " + this.id + ")");
                 continue;
             }
             affectedSpells.add(data);
@@ -113,7 +113,7 @@ public class TraitData extends YamlConfiguration {
         for (String id : affectedTraitIDs) {
             TraitData data = spellbookAPI.getLibrary().getTraitByID(id);
             if (data == null) {
-                spellbookAPI.getServer().getLogger().warning("Could not find trait with ID " + id + " (Trait: " + id + ")");
+                spellbookAPI.getServer().getLogger().warning("Could not find trait with ID " + id + " (Trait: " + this.id + ")");
                 continue;
             }
             affectedTraits.add(data);

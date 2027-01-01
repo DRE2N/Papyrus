@@ -1,6 +1,7 @@
 package de.erethon.spellbook.api;
 
 import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.java.PluginClassLoader;
@@ -71,6 +72,7 @@ public class SpellLibrary {
                 EffectData data = new EffectData(spellbookAPI, id, classLoader);
                 data.load(file);
                 loadedEffects.put(id, data);
+                warnAboutUnreadCoefficients("effect", file, data);
             } catch (Exception | LinkageError e) {
                 logLoadFailure("effect", file, e);
             }
@@ -83,6 +85,7 @@ public class SpellLibrary {
                 SpellData data = new SpellData(spellbookAPI, id, classLoader);
                 data.load(file);
                 loadedSpells.put(id, data);
+                warnAboutUnreadCoefficients("spell", file, data);
             } catch (Exception | LinkageError e) {
                 logLoadFailure("spell", file, e);
             }
@@ -108,6 +111,19 @@ public class SpellLibrary {
 
         spellbookAPI.getServer().getLogger().info("Loaded " + loadedEffects.size() + " effects, "
                 + loadedSpells.size() + " spells and " + loadedTraits.size() + " traits.");
+    }
+
+    /** Coefficients are only read below "players" and "entities". Without them the full value of the attribute is used. */
+    private void warnAboutUnreadCoefficients(String type, File file, ConfigurationSection data) {
+        ConfigurationSection coefficients = data.getConfigurationSection("coefficients");
+        if (coefficients == null) return;
+        List<String> unread = new ArrayList<>(coefficients.getKeys(false));
+        unread.remove("players");
+        unread.remove("entities");
+        if (unread.isEmpty()) return;
+        spellbookAPI.getServer().getLogger().warning("Spellbook " + type + " '" + file.getName() + "' has coefficients "
+                + unread + " that are not below 'players' or 'entities'. They are not read, and the full value of the"
+                + " attribute is used instead.");
     }
 
     private void logLoadFailure(String type, File file, Throwable failure) {

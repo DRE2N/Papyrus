@@ -63,6 +63,11 @@ public class EffectData extends YamlConfiguration {
         return effectClass != null && ControlEffect.class.isAssignableFrom(effectClass);
     }
 
+    /** @return whether players get a moment without such effects after one ended */
+    public boolean isHardControl() {
+        return effectClass != null && HardControlEffect.class.isAssignableFrom(effectClass);
+    }
+
     public boolean isPositive() {
         return isPositive;
     }
@@ -95,7 +100,8 @@ public class EffectData extends YamlConfiguration {
         }
         maxStacks = getInt("maxStacks", 1);
         maxDuration = getInt("maxDuration", 10);
-        isPositive = getBoolean("positive", true);
+        // Older files call it isPositive. Without that name their debuffs would count as buffs.
+        isPositive = getBoolean("positive", getBoolean("isPositive", true));
         stackMode = StackMode.valueOf(getString("stackMode", "INTENSIFY").toUpperCase());
     }
 }

@@ -57,7 +57,7 @@ public class SpellEffect {
         }
         try (CombatContext.Scope ignored = CombatContext.enter(CombatSource.effect(this))) {
             if (data.getStackMode() == EffectData.StackMode.PROLONG) {
-                stackDurations.replaceAll(t -> t + duration);
+                stackDurations.replaceAll(t -> prolong(t, duration, data.getMaxDuration()));
                 if (stackDurations.isEmpty()) {
                     stackDurations.add(duration);
                 }
@@ -77,15 +77,21 @@ public class SpellEffect {
         }
     }
 
+    /** Whether there is room for any of it. What goes beyond the cap is cut off when it is added. */
     public boolean canAdd(int duration, int newStacks) {
         if (data.getStackMode() == EffectData.StackMode.INTENSIFY) {
-            return this.stacks + newStacks <= data.getMaxStacks();
+            return this.stacks < data.getMaxStacks();
         }
         if (data.getStackMode() == EffectData.StackMode.PROLONG) {
-            return this.ticksLeft + duration <= data.getMaxDuration();
+            return this.ticksLeft < data.getMaxDuration();
         }
 
         return true;
+    }
+
+    /** A longer time, up to the cap. A time that is already beyond the cap stays as it is. */
+    static int prolong(int ticks, int added, int maxDuration) {
+        return Math.max(ticks, Math.min(ticks + added, maxDuration));
     }
 
     public boolean shouldRemove() {
@@ -190,5 +196,11 @@ public class SpellEffect {
             return other.data.equals(data);
         }
         return false;
+    }
+
+    // Effects are kept in hash sets, which only find them again if equal effects have the same hash.
+    @Override
+    public int hashCode() {
+        return data.hashCode();
     }
 }
